@@ -1,0 +1,1523 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>讀墨 Readmoo 購書優惠精算師</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #FAF8F5;
+      color: #1C252C;
+    }
+    .tab-active {
+      background-color: #007C91;
+      color: #FFFFFF;
+    }
+    .subtab-active {
+      border-bottom: 2px solid #007C91;
+      color: #007C91;
+      font-weight: 600;
+    }
+    .card-shadow {
+      box-shadow: 0 1px 2px rgba(28, 37, 44, 0.05), 0 3px 10px rgba(28, 37, 44, 0.03);
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #F1EFEA; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <!-- Toast notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-lg transition-all"></div>
+
+  <!-- Slim Top Daily Deal Bar -->
+  <div id="daily-deal-banner" class="hidden border-b border-amber-200/80 bg-amber-50/90 px-4 py-1.5 text-xs text-amber-900">
+    <div class="mx-auto flex max-w-6xl items-center justify-between gap-2 sm:px-2">
+      <div class="flex items-center gap-1.5 min-w-0">
+        <span class="shrink-0 rounded bg-amber-200/80 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">今日特價</span>
+        <span id="daily-deal-text" class="truncate font-medium"></span>
+      </div>
+      <span id="rules-updated-badge" class="hidden shrink-0 text-[11px] text-amber-700/80 sm:inline">每日自動更新</span>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 border-b border-stone-200 bg-white/95 backdrop-blur">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <div class="flex items-center gap-2.5">
+        <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-[#007C91] text-white shadow-sm">
+          <i data-lucide="book-open-check" class="h-5 w-5"></i>
+        </div>
+        <div>
+          <h1 class="text-base font-bold tracking-tight text-slate-900 sm:text-lg">讀墨 Readmoo 購書優惠精算師</h1>
+          <p class="text-xs text-slate-500">購物車貼上自動解析 · 嗜讀999陷阱偵測 · 分批買書攻略</p>
+        </div>
+      </div>
+
+      <nav class="flex items-center rounded-xl bg-stone-100 p-1 text-xs sm:text-sm">
+        <button id="nav-optimizer" type="button" class="tab-active flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium transition">
+          <i data-lucide="calculator" class="h-4 w-4"></i>
+          <span>購物車精算</span>
+        </button>
+        <button id="nav-strategy" type="button" class="flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium text-slate-600 transition hover:text-slate-900">
+          <i data-lucide="route" class="h-4 w-4"></i>
+          <span>最佳購書攻略</span>
+        </button>
+        <button id="nav-rules" type="button" class="flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium text-slate-600 transition hover:text-slate-900">
+          <i data-lucide="sparkles" class="h-4 w-4"></i>
+          <span>規則與試算</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-6xl px-4 py-5 sm:px-6">
+    <!-- ==================== VIEW 1: OPTIMIZER ==================== -->
+    <section id="view-optimizer" class="space-y-6">
+
+      <!-- ZONE 1: INPUT & SETTINGS -->
+      <div class="space-y-3.5">
+        <!-- Import Panel -->
+        <div class="rounded-2xl border border-stone-200 bg-white card-shadow">
+          <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
+            <div class="flex items-center gap-2">
+              <span class="flex h-5 w-5 items-center justify-center rounded-full bg-teal-50 text-[11px] font-bold text-[#007C91]">1</span>
+              <h2 class="text-sm font-bold text-slate-800">匯入讀墨購物車書單</h2>
+              <span id="detected-coupon-badge" class="hidden rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-medium text-amber-800"></span>
+            </div>
+            <button id="toggle-import-btn" type="button" class="flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-500 hover:bg-stone-100 hover:text-slate-800">
+              <span id="toggle-import-label">收合匯入區</span>
+              <i data-lucide="chevron-up" id="toggle-import-icon" class="h-4 w-4"></i>
+            </button>
+          </div>
+
+          <div id="import-body" class="border-t border-stone-100 px-5 py-4">
+            <div class="mb-3 flex gap-5 border-b border-stone-200 text-xs sm:text-sm">
+              <button id="subtab-paste" type="button" class="subtab-active pb-2 transition">貼上購物車文字（Cmd+A → Cmd+C）</button>
+              <button id="subtab-manual" type="button" class="pb-2 text-slate-500 transition hover:text-slate-800">手動新增單書</button>
+              <button id="subtab-image" type="button" class="pb-2 text-slate-500 transition hover:text-slate-800">截圖辨識 / JSON 匯入</button>
+            </div>
+
+            <!-- Sub-tab 1: Paste -->
+            <div id="panel-paste" class="space-y-2.5">
+              <p class="text-xs text-slate-500">
+                在讀墨購物車頁按 <kbd class="rounded border border-stone-300 bg-stone-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-700">Cmd+A</kbd> → <kbd class="rounded border border-stone-300 bg-stone-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-700">Cmd+C</kbd> 貼進下方，即自動解析原價、折後價與優惠。
+              </p>
+              <textarea id="cart-paste-input" rows="3" placeholder="直接把讀墨購物車全選複製的文字貼在這裡..." class="w-full rounded-xl border border-stone-300 bg-stone-50/70 p-2.5 text-xs leading-relaxed text-slate-800 focus:border-[#007C91] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#007C91]/20"></textarea>
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="btn-parse-cart" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-[#007C91] px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#006475]">
+                  <i data-lucide="wand-2" class="h-3.5 w-3.5"></i>
+                  <span>解析並更新書單</span>
+                </button>
+                <button id="btn-load-sample" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-stone-50">
+                  <i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>
+                  <span>載入 5 本示範書單</span>
+                </button>
+                <button id="btn-clear-books" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-50">
+                  <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
+                  <span>清空</span>
+                </button>
+                <span id="parse-status" class="text-xs text-slate-500"></span>
+              </div>
+            </div>
+
+            <!-- Sub-tab 2: Manual Add -->
+            <div id="panel-manual" class="hidden">
+              <form id="manual-add-form" class="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                <div class="sm:col-span-4">
+                  <label class="mb-1 block text-xs font-medium text-slate-600">書名 *</label>
+                  <input id="manual-title" type="text" required placeholder="例如：轉逆境為喜悅" class="w-full rounded-xl border border-stone-300 px-3 py-1.5 text-sm focus:border-[#007C91] focus:outline-none" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="mb-1 block text-xs font-medium text-slate-600">出版社</label>
+                  <input id="manual-publisher" type="text" placeholder="選填" class="w-full rounded-xl border border-stone-300 px-3 py-1.5 text-sm focus:border-[#007C91] focus:outline-none" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="mb-1 block text-xs font-medium text-slate-600">電子書原價 *</label>
+                  <input id="manual-orig" type="number" min="1" required placeholder="252" class="w-full rounded-xl border border-stone-300 px-3 py-1.5 text-sm focus:border-[#007C91] focus:outline-none" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="mb-1 block text-xs font-medium text-slate-600">目前折後價</label>
+                  <input id="manual-curr" type="number" min="1" placeholder="同原價免填" class="w-full rounded-xl border border-stone-300 px-3 py-1.5 text-sm focus:border-[#007C91] focus:outline-none" />
+                </div>
+                <div class="flex items-end sm:col-span-2">
+                  <button type="submit" class="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#007C91] px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-[#006475]">
+                    <i data-lucide="plus" class="h-4 w-4"></i>
+                    <span>加入</span>
+                  </button>
+                </div>
+                <div class="sm:col-span-9">
+                  <label class="mb-1 block text-xs font-medium text-slate-600">活動備註（選填）</label>
+                  <input id="manual-promo" type="text" placeholder="例如：1/24前，2026年度百大排行榜，3本78折" class="w-full rounded-xl border border-stone-300 px-3 py-1.5 text-sm focus:border-[#007C91] focus:outline-none" />
+                </div>
+                <div class="flex items-end sm:col-span-3">
+                  <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-medium text-slate-700 w-full">
+                    <input id="manual-urgent" type="checkbox" class="h-4 w-4 rounded text-[#007C91] focus:ring-[#007C91]" />
+                    <span>這本今天就要看（急買）</span>
+                  </label>
+                </div>
+              </form>
+            </div>
+
+            <!-- Sub-tab 3: Screenshot / JSON -->
+            <div id="panel-image" class="hidden space-y-4">
+              <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div class="rounded-xl border border-stone-200 bg-stone-50/70 p-4 space-y-3">
+                  <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-bold text-slate-800">方式 A：直接上傳購物車截圖（選填 Gemini API Key）</h3>
+                    <span class="rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-medium text-[#007C91]">只存本機</span>
+                  </div>
+                  <input id="gemini-api-key" type="password" placeholder="貼上你的 Gemini API Key（選填）" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs focus:border-[#007C91] focus:outline-none" />
+                  <label class="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-stone-300 bg-white p-3.5 text-center transition hover:border-[#007C91]">
+                    <i data-lucide="image-plus" class="mb-1 h-5 w-5 text-slate-400"></i>
+                    <span class="text-xs font-medium text-slate-700">點此選擇或拖曳讀墨購物車截圖</span>
+                    <input id="screenshot-file" type="file" accept="image/*" class="hidden" />
+                  </label>
+                  <div id="screenshot-preview-wrap" class="hidden space-y-2">
+                    <img id="screenshot-preview" alt="截圖預覽" class="max-h-32 w-auto rounded-lg border border-stone-200 object-contain" />
+                    <button id="btn-run-vision" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-[#007C91] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#006475]">
+                      <i data-lucide="scan-search" class="h-3.5 w-3.5"></i>
+                      <span>呼叫 Gemini 辨識截圖</span>
+                    </button>
+                    <span id="vision-status" class="ml-2 text-xs text-slate-500"></span>
+                  </div>
+                </div>
+
+                <div class="rounded-xl border border-stone-200 bg-stone-50/70 p-4 space-y-2.5">
+                  <h3 class="text-xs font-bold text-slate-800">方式 B：免 API Key（把截圖貼給 Gemini 轉 JSON 匯入）</h3>
+                  <button id="btn-copy-prompt" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-stone-100">
+                    <i data-lucide="copy" class="h-3.5 w-3.5"></i>
+                    <span>複製截圖轉 JSON 提示詞</span>
+                  </button>
+                  <textarea id="json-import-input" rows="3" placeholder='[{"title":"吃佛","publisher":"麥田","originalPrice":315,"currentPrice":209,"matchedPromos":["12/31前 85折","1/24前 百大3本78折"]}]' class="w-full rounded-lg border border-stone-300 bg-white p-2 font-mono text-[11px] focus:border-[#007C91] focus:outline-none"></textarea>
+                  <button id="btn-import-json" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700">
+                    <i data-lucide="file-json" class="h-3.5 w-3.5"></i>
+                    <span>匯入 JSON 書單</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Strategy & Resource Controls Bar -->
+        <div class="rounded-2xl border border-stone-200 bg-white px-5 py-3.5 card-shadow">
+          <div class="mb-2.5 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="flex h-5 w-5 items-center justify-center rounded-full bg-teal-50 text-[11px] font-bold text-[#007C91]">2</span>
+              <h2 class="text-sm font-bold text-slate-800">你的手邊資源與精算條件</h2>
+            </div>
+            <span class="text-[11px] text-slate-400">調整即刻重算</span>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="rounded-xl bg-stone-50/90 px-3 py-2.5 border border-stone-100">
+              <label for="cfg-credits" class="block text-[11px] font-semibold text-slate-600">已有領書額度（點）</label>
+              <div class="mt-1 flex items-center gap-2">
+                <input id="cfg-credits" type="number" min="0" max="99" value="0" class="w-16 rounded-lg border border-stone-300 bg-white px-2 py-1 text-sm font-semibold text-slate-900 focus:border-[#007C91] focus:outline-none" />
+                <label class="flex cursor-pointer items-center gap-1.5 text-xs text-slate-600">
+                  <input id="cfg-allow-new-999" type="checkbox" checked class="h-3.5 w-3.5 rounded text-[#007C91]" />
+                  <span>願意買嗜讀999</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="rounded-xl bg-stone-50/90 px-3 py-2.5 border border-stone-100">
+              <label for="cfg-credit-cost" class="block text-[11px] font-semibold text-slate-600">嗜讀 999 單點計法</label>
+              <select id="cfg-credit-cost" class="mt-1 w-full rounded-lg border border-stone-300 bg-white px-2 py-1 text-xs font-medium text-slate-800 focus:border-[#007C91] focus:outline-none">
+                <option value="166.5">帳面：166.5 元／點（999÷6）</option>
+                <option value="156">含贈送紅利：約 156 元／點</option>
+              </select>
+            </div>
+
+            <div class="rounded-xl bg-stone-50/90 px-3 py-2.5 border border-stone-100">
+              <label for="cfg-points" class="block text-[11px] font-semibold text-slate-600">手邊紅利點數</label>
+              <div class="mt-1 flex items-center gap-2">
+                <input id="cfg-points" type="number" min="0" step="100" value="800" class="w-20 rounded-lg border border-stone-300 bg-white px-2 py-1 text-sm font-semibold text-slate-900 focus:border-[#007C91] focus:outline-none" />
+                <span id="cfg-vouchers-label" class="text-xs font-medium text-[#007C91]">可換 1 張折50</span>
+              </div>
+            </div>
+
+            <div class="rounded-xl bg-stone-50/90 px-3 py-2.5 border border-stone-100">
+              <label for="cfg-wait-rate" class="block text-[11px] font-semibold text-slate-600">晚點買想等幾折？</label>
+              <select id="cfg-wait-rate" class="mt-1 w-full rounded-lg border border-stone-300 bg-white px-2 py-1 text-xs font-medium text-slate-800 focus:border-[#007C91] focus:outline-none">
+                <option value="0.75">等全站 3 本 75 折（書展／週年慶）</option>
+                <option value="0.70">等年度挑戰 5 本以上 7 折券</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION DIVIDER: INPUT -> RESULTS -->
+      <div class="flex items-center gap-3 pt-1">
+        <div class="h-px flex-1 bg-stone-300/80"></div>
+        <span class="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white px-3.5 py-1 text-xs font-bold tracking-wide text-slate-700 shadow-sm">
+          <i data-lucide="sparkles" class="h-3.5 w-3.5 text-[#007C91]"></i>
+          <span>精算結果與分批結帳建議</span>
+        </span>
+        <div class="h-px flex-1 bg-stone-300/80"></div>
+      </div>
+
+      <!-- ZONE 2: KPI SUMMARY + ACTION BATCH CARDS -->
+      <div class="space-y-4">
+        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div class="rounded-2xl border border-stone-200 bg-white px-4 py-3.5 card-shadow">
+            <p class="text-[11px] font-medium text-slate-500">書單原價總計</p>
+            <p id="kpi-orig" class="mt-0.5 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">NT$0</p>
+            <p id="kpi-count" class="mt-0.5 text-[11px] text-slate-400">共 0 本書</p>
+          </div>
+
+          <div class="rounded-2xl border border-stone-200 bg-white px-4 py-3.5 card-shadow">
+            <p class="text-[11px] font-medium text-slate-500">目前購物車直接結帳</p>
+            <p id="kpi-cart" class="mt-0.5 text-xl font-bold tracking-tight text-slate-800 sm:text-2xl">NT$0</p>
+            <p id="kpi-cart-disc" class="mt-0.5 text-[11px] text-slate-400">已折抵 NT$0</p>
+          </div>
+
+          <button id="kpi-open-strategy" type="button" class="group text-left rounded-2xl border border-teal-300 bg-teal-50/70 px-4 py-3.5 card-shadow transition hover:bg-teal-100/70">
+            <div class="flex items-center justify-between">
+              <p class="text-[11px] font-semibold text-[#007C91]">最佳策略預估實付</p>
+              <span class="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#007C91] group-hover:translate-x-0.5 transition">看攻略 →</span>
+            </div>
+            <p id="kpi-opt" class="mt-0.5 text-xl font-bold tracking-tight text-[#006475] sm:text-2xl">NT$0</p>
+            <p id="kpi-opt-rate" class="mt-0.5 text-[11px] font-medium text-[#007C91]">實質約 — 折</p>
+          </button>
+
+          <div class="rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3.5 card-shadow">
+            <p class="text-[11px] font-semibold text-emerald-800">比現在結帳可再省</p>
+            <p id="kpi-extra-save" class="mt-0.5 text-xl font-bold tracking-tight text-emerald-700 sm:text-2xl">NT$0</p>
+            <p id="kpi-total-save" class="mt-0.5 text-[11px] text-emerald-700">共比原價省 NT$0</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3.5 md:grid-cols-2" id="batch-cards-container"></div>
+      </div>
+
+      <!-- SECTION DIVIDER: BATCHES -> TABLE -->
+      <div class="flex items-center gap-3 pt-1">
+        <div class="h-px flex-1 bg-stone-300/80"></div>
+        <span class="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white px-3.5 py-1 text-xs font-bold tracking-wide text-slate-700 shadow-sm">
+          <i data-lucide="list-checks" class="h-3.5 w-3.5 text-[#007C91]"></i>
+          <span>逐書精算明細</span>
+        </span>
+        <div class="h-px flex-1 bg-stone-300/80"></div>
+      </div>
+
+      <!-- ZONE 3: DETAILED BOOK TABLE -->
+      <div class="rounded-2xl border border-stone-200 bg-white card-shadow overflow-hidden">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 px-5 py-3">
+          <span class="text-xs font-semibold text-slate-600">滑鼠移到優惠標籤上可看完整活動名稱</span>
+          <span class="text-xs text-slate-400">點擊「可等／急買」可即時切換是否今天就要看</span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[740px] text-left text-sm">
+            <thead class="border-b border-stone-200 bg-stone-50 text-xs font-semibold text-slate-600">
+              <tr>
+                <th class="px-4 py-2.5">書名 / 目前優惠</th>
+                <th class="px-3 py-2.5 text-right">原價</th>
+                <th class="px-3 py-2.5 text-right">購物車價</th>
+                <th class="px-3 py-2.5 text-right">嗜讀999</th>
+                <th class="px-3 py-2.5 text-right" id="th-wait-price">等75折</th>
+                <th class="px-3 py-2.5">建議</th>
+                <th class="px-3 py-2.5 text-center">急迫度</th>
+                <th class="px-3 py-2.5 text-center">移除</th>
+              </tr>
+            </thead>
+            <tbody id="book-table-body" class="divide-y divide-stone-100 text-xs sm:text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: BEST STRATEGY PLAYBOOK ==================== -->
+    <section id="view-strategy" class="hidden space-y-5">
+      <!-- Top Summary Banner -->
+      <div class="rounded-2xl border border-teal-200 bg-gradient-to-r from-[#007C91] to-[#005F70] p-5 text-white card-shadow">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="space-y-1">
+            <div class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold">
+              <i data-lucide="route" class="h-3.5 w-3.5"></i>
+              <span>專屬你的分批買書行動清單</span>
+            </div>
+            <h2 id="strat-headline" class="text-lg font-bold sm:text-xl">照這份步驟買，總實付 NT$0</h2>
+            <p id="strat-subline" class="text-xs text-teal-100 sm:text-sm">比目前購物車直接結帳再省 NT$0</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-copy-playbook" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-[#006475] shadow-sm transition hover:bg-teal-50">
+              <i data-lucide="copy" class="h-3.5 w-3.5"></i>
+              <span>複製文字版攻略</span>
+            </button>
+            <button id="btn-back-to-cart" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-white/30 bg-white/10 px-3 py-2 text-xs font-medium text-white transition hover:bg-white/20">
+              <span>← 回去調條件</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step-by-step Playbook Cards -->
+      <div id="strategy-steps-container" class="space-y-4">
+        <!-- Populated dynamically by JS -->
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: RULES & QUICK CALC ==================== -->
+    <section id="view-rules" class="hidden space-y-6">
+      <div class="rounded-2xl border border-stone-200 bg-white p-5 card-shadow">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">單書價位即時試算器</h2>
+            <p class="text-xs text-slate-500">滑動或輸入任一本讀墨電子書售價，立刻看有沒有踩到「領書額度陷阱」</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-medium text-slate-600">輸入售價：NT$</span>
+            <input id="quick-price-input" type="number" min="50" max="1000" value="252" class="w-24 rounded-xl border border-stone-300 px-3 py-1.5 text-base font-bold text-[#007C91] focus:border-[#007C91] focus:outline-none" />
+          </div>
+        </div>
+
+        <input id="quick-price-slider" type="range" min="50" max="800" value="252" class="w-full accent-[#007C91]" />
+        <div class="mt-1 flex justify-between text-[11px] text-slate-400">
+          <span>50元</span><span>250元(1點上限)</span><span>500元(2點上限)</span><span>750元(3點上限)</span><span>800元</span>
+        </div>
+
+        <div id="quick-verdict-box" class="mt-5 rounded-xl border p-4"></div>
+        <div id="quick-compare-grid" class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4"></div>
+      </div>
+
+      <div class="rounded-2xl border border-stone-200 bg-white p-5 card-shadow">
+        <h2 class="mb-3 text-base font-bold text-slate-900">嗜讀 999 領書額度「黃金區 vs. 地雷區」速查表</h2>
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[600px] text-left text-xs sm:text-sm">
+            <thead class="border-b border-stone-200 bg-stone-50 text-slate-600">
+              <tr>
+                <th class="px-4 py-2.5">書籍原價區間</th>
+                <th class="px-4 py-2.5">所需額度</th>
+                <th class="px-4 py-2.5">領書成本（帳面）</th>
+                <th class="px-4 py-2.5">最推薦買法</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-stone-100">
+              <tr>
+                <td class="px-4 py-2.5 font-medium">166 元以下</td>
+                <td class="px-4 py-2.5">1 點</td>
+                <td class="px-4 py-2.5 text-rose-600 font-semibold">166.5 元（倒虧）</td>
+                <td class="px-4 py-2.5">等 3 本 75 折，或湊單滿 250 用紅利折 50</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-2.5 font-medium">167 ～ 221 元</td>
+                <td class="px-4 py-2.5">1 點</td>
+                <td class="px-4 py-2.5">166.5 元</td>
+                <td class="px-4 py-2.5">不急等 3 本 75 折（125～166 元）；急買可用 1 點額度</td>
+              </tr>
+              <tr class="bg-emerald-50/70">
+                <td class="px-4 py-2.5 font-bold text-emerald-900">222 ～ 250 元 ★</td>
+                <td class="px-4 py-2.5 font-semibold text-emerald-800">1 點</td>
+                <td class="px-4 py-2.5 font-bold text-emerald-700">166.5 元（66.6～75 折）</td>
+                <td class="px-4 py-2.5 font-semibold text-emerald-800">嗜讀 999 第一黃金區！直接換最省，贏過 3 本 75 折</td>
+              </tr>
+              <tr class="bg-rose-50/60">
+                <td class="px-4 py-2.5 font-bold text-rose-900">251 ～ 333 元 ⚠️</td>
+                <td class="px-4 py-2.5 font-semibold text-rose-700">2 點</td>
+                <td class="px-4 py-2.5 font-bold text-rose-600">333 元（倒虧！）</td>
+                <td class="px-4 py-2.5 text-rose-800">千萬別用額度！急買用紅利折 50，不急等 75 折／7 折</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-2.5 font-medium">334 ～ 443 元</td>
+                <td class="px-4 py-2.5">2 點</td>
+                <td class="px-4 py-2.5">333 元</td>
+                <td class="px-4 py-2.5">不急等 75 折（251～332 元）；急買且超過 383 元時 2 點贏過折 50</td>
+              </tr>
+              <tr class="bg-emerald-50/70">
+                <td class="px-4 py-2.5 font-bold text-emerald-900">444 ～ 500 元 ★</td>
+                <td class="px-4 py-2.5 font-semibold text-emerald-800">2 點</td>
+                <td class="px-4 py-2.5 font-bold text-emerald-700">333 元（66.6～75 折）</td>
+                <td class="px-4 py-2.5 font-semibold text-emerald-800">嗜讀 999 第二黃金區！直接換贏過 3 本 75 折</td>
+              </tr>
+              <tr class="bg-rose-50/60">
+                <td class="px-4 py-2.5 font-bold text-rose-900">501 ～ 665 元 ⚠️</td>
+                <td class="px-4 py-2.5 font-semibold text-rose-700">3 點</td>
+                <td class="px-4 py-2.5 font-bold text-rose-600">499.5 元（多數不划算）</td>
+                <td class="px-4 py-2.5 text-rose-800">避開 3 點區，一律等 75 折或 7 折券</td>
+              </tr>
+              <tr class="bg-emerald-50/70">
+                <td class="px-4 py-2.5 font-bold text-emerald-900">666 ～ 750 元 ★</td>
+                <td class="px-4 py-2.5 font-semibold text-emerald-800">3 點</td>
+                <td class="px-4 py-2.5 font-bold text-emerald-700">499.5 元（66.6～75 折）</td>
+                <td class="px-4 py-2.5 font-semibold text-emerald-800">嗜讀 999 第三黃金區！</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div class="rounded-2xl border border-stone-200 bg-white p-5 card-shadow space-y-2">
+          <div class="flex items-center gap-2 text-[#007C91]">
+            <i data-lucide="coins" class="h-5 w-5"></i>
+            <h3 class="text-sm font-bold text-slate-900">紅利點數怎麼換最划算？</h3>
+          </div>
+          <p class="text-xs leading-relaxed text-slate-600">實付 1 元 = 1 點紅利（買嗜讀 999 也算；折價券折抵與犢幣不計）。</p>
+          <ul class="space-y-1.5 text-xs text-slate-700">
+            <li><strong class="text-emerald-700">800 點換「滿 250 折 50」</strong>：1 點值 <strong>0.0625 元</strong>（約 6.25% 回饋），兌換後 30 天有效，不可併用其他優惠。</li>
+            <li><strong class="text-slate-500">7,500 點換「1 點領書額度」</strong>：1 點最高值 <strong>0.0333 元</strong>，效益只有換折價券的一半。</li>
+          </ul>
+        </div>
+
+        <div class="rounded-2xl border border-stone-200 bg-white p-5 card-shadow space-y-2">
+          <div class="flex items-center gap-2 text-[#007C91]">
+            <i data-lucide="wallet" class="h-5 w-5"></i>
+            <h3 class="text-sm font-bold text-slate-900">儲值金 5,000 該儲嗎？</h3>
+          </div>
+          <p class="text-xs leading-relaxed text-slate-600">單筆儲值滿 <strong>5,000 元</strong>送 <strong>7,500 點紅利</strong>，犢幣 1 點折 1 元無期限。</p>
+          <p class="text-xs leading-relaxed text-slate-600"><strong class="text-amber-700">注意</strong>：儲值與用犢幣結帳皆不再累 1 元 1 點紅利，實質淨多賺 <strong>2,500 點紅利</strong>（約額外 3% 回饋），適合重度讀者。</p>
+        </div>
+
+        <div class="rounded-2xl border border-stone-200 bg-white p-5 card-shadow space-y-2">
+          <div class="flex items-center gap-2 text-[#007C91]">
+            <i data-lucide="calendar-clock" class="h-5 w-5"></i>
+            <h3 class="text-sm font-bold text-slate-900">全年必等大促檔期</h3>
+          </div>
+          <ul class="space-y-1.5 text-xs text-slate-700">
+            <li><strong>1 月初｜年度閱讀挑戰</strong>：接受挑戰常贈 <strong>5 本以上 7 折券</strong>。</li>
+            <li><strong>2 月初｜台北國際書展</strong>：全站 <strong>3 本 75 折</strong>波段登場。</li>
+            <li><strong>9 月底～11 月初｜讀墨週年慶</strong>：全站 <strong>3 本 75 折</strong>＋任務賺紅利。</li>
+            <li><strong>每日｜一日一書 99 元 &amp; 折上折</strong>：出版社單本特價有時可疊百大 3 本 78 折！</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="mx-auto max-w-6xl px-4 pb-8 pt-2 text-center text-[11px] text-slate-400 sm:px-6">
+    本工具為開源社群專案，非讀墨 Readmoo 官方服務；所有計算皆於本機瀏覽器執行，實際折扣與結帳金額以讀墨購物車為準。
+  </footer>
+
+  <script>
+    // ==================== PUBLIC DEMO CART TEXT (Open-Source Safe) ====================
+    const SAMPLE_CART_TEXT = `Readmoo讀墨電子書
+商品明細
+數量
+售價
+
+示範書 A：折上折神價範例（單本85折疊百大78折）
+示範書 A：折上折神價範例（單本85折疊百大78折）
+示範出版社
+作者 A
+
+贈書給朋友
+1
+NT$ 209
+已折抵 -NT$ 106
+加到待購清單
+移除
+已符合優惠：
+12/31前，精選出版社聯合書展，電子書單本85折
+已符合優惠：
+1/24前，年度百大排行榜，3本78折
+
+示範書 B：嗜讀999黃金區範例（原價245元）
+示範書 B：嗜讀999黃金區範例（原價245元）
+示範出版社
+作者 B
+
+贈書給朋友
+1
+NT$ 191
+已折抵 -NT$ 54
+加到待購清單
+移除
+已符合優惠：
+1/24前，年度百大排行榜，3本78折
+
+示範書 C：領書額度地雷範例（原價252元，多2元變2點）
+示範書 C：領書額度地雷範例（原價252元，多2元變2點）
+示範出版社
+作者 C
+
+贈書給朋友
+1
+NT$ 252
+加到待購清單
+移除
+
+示範書 D：百大78折範例（原價400元）
+示範書 D：百大78折範例（原價400元）
+示範出版社
+作者 D
+
+贈書給朋友
+1
+NT$ 312
+已折抵 -NT$ 88
+加到待購清單
+移除
+已符合優惠：
+1/24前，年度百大排行榜，3本78折
+
+示範書 E：高單價等大促範例（原價640元）
+示範書 E：高單價等大促範例（原價640元）
+示範出版社
+作者 E
+
+贈書給朋友
+1
+NT$ 512
+已折抵 -NT$ 128
+加到待購清單
+移除
+已符合優惠：
+1/31前，主題書單，兩本8折
+訂單小計：
+NT$ 1,852
+促銷折抵：
+-NT$ 376
+訂單總計：
+NT$ 1,476`;
+
+    // ==================== STATE ====================
+    let state = {
+      books: [],
+      accountCoupons: 0,
+      dailyDeal: '',
+      existingCredits: 0,
+      allowNew999: true,
+      creditUnitCost: 166.5,
+      bonusPoints: 800,
+      waitRate: 0.75,
+      importCollapsed: false
+    };
+    let nextBookId = 1;
+    let lastPlaybookText = '';
+
+    // ==================== PARSER ====================
+    function parseReadmooCartText(rawText) {
+      const lines = rawText
+        .replace(/\r\n/g, '\n')
+        .split('\n')
+        .map(l => l.trim())
+        .filter(l => l.length > 0);
+
+      let accountCoupons = 0;
+      let dailyDeal = '';
+      for (const l of lines) {
+        const cm = l.match(/可使用的優惠碼（共\s*(\d+)\s*組）/);
+        if (cm) accountCoupons = parseInt(cm[1], 10);
+        if (l.includes('一日優惠開箱')) {
+          dailyDeal = l.replace(/加入購物車$/, '').trim();
+        }
+      }
+
+      const anchors = [];
+      for (let i = 0; i < lines.length; i++) {
+        if (lines[i] === '贈書給朋友') {
+          let priceIdx = -1;
+          for (let j = i + 1; j <= Math.min(i + 3, lines.length - 1); j++) {
+            if (/^NT\$\s*[\d,]+$/.test(lines[j])) { priceIdx = j; break; }
+          }
+          if (priceIdx !== -1) anchors.push({ giftIdx: i, priceIdx });
+        }
+      }
+
+      const noiseSet = new Set([
+        'Readmoo讀墨電子書', '購物車', '付款方式', '待購清單', '最近瀏覽', '最近加入',
+        '移除', '加到待購清單', '贈書給朋友', '商品明細', '數量', '售價',
+        '已符合優惠：', '適用優惠：', '已符合優惠商品', '使用優惠碼', '使用', '繼續逛逛', '結帳'
+      ]);
+
+      const books = [];
+      let prevEndIdx = 0;
+      if (anchors.length > 0) {
+        const headerIdx = lines.slice(0, anchors[0].giftIdx).lastIndexOf('售價');
+        if (headerIdx !== -1) prevEndIdx = headerIdx + 1;
+      }
+
+      for (let a = 0; a < anchors.length; a++) {
+        const { giftIdx, priceIdx } = anchors[a];
+        const nextGiftIdx = a + 1 < anchors.length ? anchors[a + 1].giftIdx : lines.length;
+
+        const preLines = lines.slice(prevEndIdx, giftIdx).filter(l => !noiseSet.has(l) && !/^已選取\s*\d+/.test(l));
+        const deduped = [];
+        for (const l of preLines) {
+          if (deduped.length === 0 || deduped[deduped.length - 1] !== l) deduped.push(l);
+        }
+        const title = deduped[0] || `未命名書籍 #${a + 1}`;
+        const publisher = deduped.length >= 2 ? deduped[1] : '';
+        const author = deduped.length >= 3 ? deduped[2] : '';
+
+        const currMatch = lines[priceIdx].match(/NT\$\s*([\d,]+)/);
+        const currentPrice = currMatch ? parseInt(currMatch[1].replace(/,/g, ''), 10) : 0;
+        let discountAmt = 0;
+        let scanIdx = priceIdx + 1;
+
+        if (scanIdx < lines.length && /已折抵/.test(lines[scanIdx])) {
+          const dm = lines[scanIdx].match(/[\d,]+/);
+          if (dm) discountAmt = parseInt(dm[0].replace(/,/g, ''), 10);
+          scanIdx++;
+        }
+        const originalPrice = currentPrice + discountAmt;
+
+        const matchedPromos = [];
+        const eligiblePromos = [];
+
+        while (scanIdx < nextGiftIdx) {
+          const cur = lines[scanIdx];
+          if (/^已選取\s*\d+/.test(cur) || cur === '已符合優惠商品' || cur === '使用優惠碼' || /^共選取\d+/.test(cur) || cur === '訂單小計：') break;
+          if (cur === '加到待購清單' || cur === '移除') { scanIdx++; continue; }
+          if (cur.startsWith('已符合優惠：')) {
+            const inlineText = cur.replace('已符合優惠：', '').trim();
+            if (inlineText) { matchedPromos.push(inlineText); scanIdx++; }
+            else if (scanIdx + 1 < nextGiftIdx) { matchedPromos.push(lines[scanIdx + 1]); scanIdx += 2; }
+            else scanIdx++;
+            continue;
+          }
+          if (cur.startsWith('適用優惠：')) {
+            const inlineText = cur.replace('適用優惠：', '').trim();
+            if (inlineText) { eligiblePromos.push(inlineText); scanIdx++; }
+            else if (scanIdx + 1 < nextGiftIdx) { eligiblePromos.push(lines[scanIdx + 1]); scanIdx += 2; }
+            else scanIdx++;
+            continue;
+          }
+          break;
+        }
+        prevEndIdx = scanIdx;
+
+        books.push({
+          id: nextBookId++, title, publisher, author,
+          originalPrice, currentPrice, discountAmt,
+          matchedPromos, eligiblePromos, urgent: false
+        });
+      }
+
+      return { books, accountCoupons, dailyDeal };
+    }
+
+    function shortenPromo(promoStr) {
+      const parts = promoStr.split(/[，,]/).map(s => s.trim()).filter(Boolean);
+      const datePart = parts.find(p => /\d+\/\d+前/.test(p)) || '';
+      const discPart = parts[parts.length - 1] || promoStr;
+      const cleanDate = datePart.replace(/^\d{4}\//, '');
+      const cleanDisc = discPart.replace(/^電子書/, '');
+      if (cleanDate && cleanDisc && cleanDate !== cleanDisc) return `${cleanDate} ${cleanDisc}`;
+      return promoStr.length > 18 ? promoStr.slice(0, 17) + '…' : promoStr;
+    }
+
+    // ==================== PRICING ENGINE ====================
+    function analyzeBook(book, cfg) {
+      const orig = Math.max(1, Number(book.originalPrice) || 1);
+      const curr = Math.max(1, Number(book.currentPrice) || orig);
+      const creditsNeeded = Math.ceil(orig / 250);
+      const creditCost = Number((creditsNeeded * cfg.creditUnitCost).toFixed(1));
+      const isCreditTrap = creditCost > orig;
+      const isCreditSweetSpot = creditCost <= orig * 0.75;
+
+      const waitPrice = Math.round(orig * cfg.waitRate);
+      const voucherPrice = orig >= 250 ? orig - 50 : orig;
+
+      const canUseCredits = cfg.existingCredits > 0 || cfg.allowNew999;
+      const hasStackedPromo = book.matchedPromos && book.matchedPromos.length >= 2;
+      const currentDiscountRate = Math.round((curr / orig) * 1000) / 10;
+
+      let soonestExpiry = '';
+      if (book.matchedPromos && book.matchedPromos.length > 0) {
+        const expMatch = book.matchedPromos.join(' ').match(/(\d{1,4}\/\d{1,2}前)/);
+        if (expMatch) soonestExpiry = expMatch[1].replace(/^\d{4}\//, '');
+      }
+
+      const immediateCandidates = [
+        { key: 'cart', label: curr < orig ? '購物車價最省' : '原價直購', price: curr }
+      ];
+      if (orig >= 250 && cfg.bonusPoints >= 800) {
+        immediateCandidates.push({ key: 'voucher', label: '紅利折50最省', price: voucherPrice });
+      }
+      if (canUseCredits) {
+        immediateCandidates.push({ key: 'credit', label: `額度${creditsNeeded}點最省`, price: creditCost });
+      }
+      immediateCandidates.sort((a, b) => a.price - b.price);
+      const urgentMethod = immediateCandidates[0].label;
+      const urgentPrice = immediateCandidates[0].price;
+
+      let action = 'wait';
+      let bestPrice = waitPrice;
+      let shortReason = '';
+
+      if (book.urgent) {
+        action = 'urgent_buy';
+        bestPrice = urgentPrice;
+        shortReason = urgentMethod;
+      } else {
+        const candidates = [
+          { type: 'buy_now', price: curr },
+          { type: 'wait', price: waitPrice }
+        ];
+        if (canUseCredits) candidates.push({ type: 'credit', price: creditCost });
+        const order = { buy_now: 0, credit: 1, wait: 2 };
+        candidates.sort((a, b) => (a.price !== b.price ? a.price - b.price : order[a.type] - order[b.type]));
+        action = candidates[0].type;
+        bestPrice = candidates[0].price;
+
+        if (action === 'buy_now') {
+          shortReason = hasStackedPromo
+            ? `折上折 ${fmtZhe(curr / orig)}${soonestExpiry ? ' · ' + soonestExpiry : ''}`
+            : `現折 ${fmtZhe(curr / orig)}勝大促`;
+        } else if (action === 'credit') {
+          const saveVsCart = Math.round(curr - creditCost);
+          shortReason = `黃金區 ${creditsNeeded}點（${fmtZhe(creditCost / orig)}）${saveVsCart > 0 ? '· 省' + saveVsCart : ''}`;
+        } else {
+          const saveVsCart = Math.round(curr - waitPrice);
+          shortReason = isCreditTrap ? `再省 ${saveVsCart} 元 · 避額度雷` : `比現在再省 ${saveVsCart} 元`;
+        }
+      }
+
+      return {
+        ...book, creditsNeeded, creditCost, isCreditTrap, isCreditSweetSpot,
+        waitPrice, voucherPrice, hasStackedPromo, currentDiscountRate, soonestExpiry,
+        action, bestPrice, shortReason, urgentMethod, urgentPrice
+      };
+    }
+
+    // ==================== HELPERS ====================
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.add('hidden'), 2500);
+    }
+
+    function fmtNT(num) {
+      return 'NT$' + Math.round(num).toLocaleString('zh-TW');
+    }
+
+    function fmtZhe(ratio) {
+      const pct = Math.round(ratio * 100);
+      return pct % 10 === 0 ? `${pct / 10}折` : `${pct}折`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function copyText(text, successMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(successMsg));
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        document.execCommand('copy'); document.body.removeChild(ta);
+        showToast(successMsg);
+      }
+    }
+
+    // ==================== RENDER: STRATEGY PLAYBOOK PAGE ====================
+    function renderStrategyPlaybook(analyzed) {
+      const sumOrig = analyzed.reduce((s, b) => s + b.originalPrice, 0);
+      const sumCart = analyzed.reduce((s, b) => s + b.currentPrice, 0);
+      const sumOpt = analyzed.reduce((s, b) => s + b.bestPrice, 0);
+      const extraSave = Math.max(0, Math.round(sumCart - sumOpt));
+      const totalSave = Math.max(0, Math.round(sumOrig - sumOpt));
+      const effRate = sumOrig > 0 ? fmtZhe(sumOpt / sumOrig) : '—';
+
+      document.getElementById('strat-headline').textContent =
+        analyzed.length === 0
+          ? '目前沒有書單，請先到「購物車精算」匯入書籍'
+          : `照這份攻略買完這 ${analyzed.length} 本書，預估總實付 ${fmtNT(sumOpt)}（約 ${effRate}）`;
+
+      document.getElementById('strat-subline').textContent =
+        analyzed.length === 0
+          ? '貼上讀墨購物車後，這裡會自動幫你排好先後順序與湊單步驟。'
+          : `比直接結帳（${fmtNT(sumCart)}）再省 ${fmtNT(extraSave)}，比原價（${fmtNT(sumOrig)}）共省 ${fmtNT(totalSave)}。`;
+
+      const container = document.getElementById('strategy-steps-container');
+      if (analyzed.length === 0) {
+        container.innerHTML = `<div class="rounded-2xl border border-stone-200 bg-white p-8 text-center text-sm text-slate-400">尚無書籍資料</div>`;
+        lastPlaybookText = '';
+        return;
+      }
+
+      const buyNowList = analyzed.filter(b => b.action === 'buy_now');
+      const urgentList = analyzed.filter(b => b.action === 'urgent_buy');
+      const creditList = analyzed.filter(b => b.action === 'credit');
+      const waitList = analyzed.filter(b => b.action === 'wait');
+      const trapBooks = analyzed.filter(b => b.isCreditTrap);
+
+      const stepsHtml = [];
+      const plainLines = [
+        `【讀墨購書最佳攻略】共 ${analyzed.length} 本｜預估實付 ${fmtNT(sumOpt)}（約 ${effRate}，比現結再省 ${fmtNT(extraSave)}）`,
+        ''
+      ];
+      let stepNum = 1;
+
+      // STEP A: Buy Now (with smart multi-book bundle detection!)
+      if (buyNowList.length > 0) {
+        // Check if any buyNow book requires a multi-book promo (like 3本78折)
+        let bundleWarningHtml = '';
+        let bundlePlain = '';
+        const multiBookPromo = buyNowList.flatMap(b => b.matchedPromos || []).find(p => /[23兩三]本/.test(p));
+        if (multiBookPromo) {
+          const needMatch = multiBookPromo.match(/([23兩三])本/);
+          const needQty = needMatch ? (needMatch[1] === '2' || needMatch[1] === '兩' ? 2 : 3) : 3;
+          if (buyNowList.length < needQty) {
+            // Find companion books in the cart that share this exact promo
+            const companions = analyzed.filter(b =>
+              b.action !== 'buy_now' && (b.matchedPromos || []).includes(multiBookPromo)
+            );
+            const compNames = companions.slice(0, needQty - buyNowList.length + 1).map(c => `《${c.title}》（${fmtNT(c.currentPrice)}）`).join('、');
+            bundleWarningHtml = `
+              <div class="mt-3 rounded-xl border border-amber-300 bg-amber-100/70 p-3 text-xs text-amber-950">
+                <div class="font-bold">⚠️ 湊單提醒：此神價需湊滿 ${needQty} 本才會觸發！</div>
+                <p class="mt-1 leading-relaxed">
+                  這組符合「${escapeHtml(multiBookPromo)}」，若只單買 ${buyNowList.length} 本會失去折上折。
+                  ${companions.length > 0 ? `建議從書單中拉 <strong>${needQty - buyNowList.length} 本</strong>同活動書一起結帳（例如：${escapeHtml(compNames)}）。` : `建議再挑 ${needQty - buyNowList.length} 本同活動書湊滿 ${needQty} 本。`}
+                </p>
+              </div>`;
+            bundlePlain = `  ※ 湊單提醒：需湊滿 ${needQty} 本「${multiBookPromo}」才生效！`;
+          }
+        }
+
+        const sub = buyNowList.reduce((s, b) => s + b.bestPrice, 0);
+        stepsHtml.push(renderStepCard({
+          stepNum: stepNum++,
+          badge: '🔥 第一步｜把握快到期神價',
+          badgeClass: 'bg-amber-100 text-amber-900',
+          borderClass: 'border-amber-200',
+          title: `立刻結帳這 ${buyNowList.length} 本（小計 ${fmtNT(sub)}）`,
+          desc: '這組目前的活動折數（或折上折）已經贏過等待未來大促，千萬別放到過期。',
+          items: buyNowList.map(b => ({
+            title: b.title,
+            sub: `${b.shortReason}（原價 ${fmtNT(b.originalPrice)}）`,
+            price: fmtNT(b.bestPrice)
+          })),
+          extraHtml: bundleWarningHtml
+        }));
+        plainLines.push(`Step ${stepNum - 1}｜立刻結帳（${buyNowList.length} 本，${fmtNT(sub)}）：`);
+        buyNowList.forEach(b => plainLines.push(`  - 《${b.title}》${fmtNT(b.bestPrice)}（${b.shortReason}）`));
+        if (bundlePlain) plainLines.push(bundlePlain);
+        plainLines.push('');
+      }
+
+      // STEP B: Urgent Books
+      if (urgentList.length > 0) {
+        const sub = urgentList.reduce((s, b) => s + b.bestPrice, 0);
+        stepsHtml.push(renderStepCard({
+          stepNum: stepNum++,
+          badge: '⚡ 急買拆單｜今天就要看',
+          badgeClass: 'bg-indigo-100 text-indigo-800',
+          borderClass: 'border-indigo-200',
+          title: `拆單結帳這 ${urgentList.length} 本急買書（小計 ${fmtNT(sub)}）`,
+          desc: '依每本書的單本最省方式獨立結帳（注意：紅利折 50 券不可與其他促銷併用，需單獨結帳）。',
+          items: urgentList.map(b => ({
+            title: b.title,
+            sub: `${b.urgentMethod}（原價 ${fmtNT(b.originalPrice)}）`,
+            price: fmtNT(b.bestPrice)
+          }))
+        }));
+        plainLines.push(`Step ${stepNum - 1}｜今天急買拆單（${urgentList.length} 本，${fmtNT(sub)}）：`);
+        urgentList.forEach(b => plainLines.push(`  - 《${b.title}》${fmtNT(b.bestPrice)}（${b.urgentMethod}）`));
+        plainLines.push('');
+      }
+
+      // STEP C: 嗜讀 999 Credits
+      if (creditList.length > 0) {
+        const totalPts = creditList.reduce((s, b) => s + b.creditsNeeded, 0);
+        const sub = creditList.reduce((s, b) => s + b.bestPrice, 0);
+        const gap = Math.max(0, totalPts - state.existingCredits);
+        const packAdvice = gap === 0
+          ? `你手邊已有 ${state.existingCredits} 點領書額度，直接兌換即可，不用花新錢！`
+          : totalPts >= 4
+            ? `這批剛好需要 ${totalPts} 點（已接近 6 點），直接買一組「嗜讀 999（6 點）」非常划算，剩下 ${Math.max(0, 6 - gap)} 點在 6 個月內留給 222～250 元的書即可。`
+            : `這批只需 ${totalPts} 點（還差 ${gap} 點）。如果你半年內確定還會買 ${6 - gap} 本 222～250 元的書，可以開一組嗜讀 999；否則可先跟著大促一起買。`;
+
+        stepsHtml.push(renderStepCard({
+          stepNum: stepNum++,
+          badge: '🎫 嗜讀 999｜領書額度黃金區',
+          badgeClass: 'bg-teal-100 text-[#006475]',
+          borderClass: 'border-teal-200',
+          title: `用領書額度兌換這 ${creditList.length} 本（共 ${totalPts} 點，約 ${fmtNT(sub)}）`,
+          desc: packAdvice,
+          items: creditList.map(b => ({
+            title: b.title,
+            sub: `原價 ${fmtNT(b.originalPrice)} → 用 ${b.creditsNeeded} 點額度（${fmtZhe(b.creditCost / b.originalPrice)}）`,
+            price: fmtNT(b.bestPrice)
+          }))
+        }));
+        plainLines.push(`Step ${stepNum - 1}｜用嗜讀 999 領書額度換（${creditList.length} 本，共 ${totalPts} 點 ≈ ${fmtNT(sub)}）：`);
+        creditList.forEach(b => plainLines.push(`  - 《${b.title}》${b.creditsNeeded} 點（${fmtNT(b.bestPrice)}，原價 ${fmtNT(b.originalPrice)}）`));
+        plainLines.push(`  ※ ${packAdvice}`);
+        plainLines.push('');
+      }
+
+      // STEP D: Wait for Big Sale
+      if (waitList.length > 0) {
+        const sub = waitList.reduce((s, b) => s + b.bestPrice, 0);
+        const saveVsNow = Math.round(waitList.reduce((s, b) => s + (b.currentPrice - b.waitPrice), 0));
+        const waitDesc = state.waitRate === 0.7
+          ? `這 ${waitList.length} 本先移進「待購清單」，等 **1 月初年度閱讀挑戰送 5 本以上 7 折券** 時一次清空，比現在結帳可多省 ${fmtNT(saveVsNow)}！若沒領到 7 折券，再改等 2 月初台北國際書展全站 3 本 75 折。`
+          : `這 ${waitList.length} 本先移進「待購清單」，等 **2 月初台北國際書展／週年慶全站 3 本 75 折**（或 1 月初 5 本 7 折券）一次清空，比現在結帳可多省 ${fmtNT(saveVsNow)}！`;
+
+        stepsHtml.push(renderStepCard({
+          stepNum: stepNum++,
+          badge: `⏳ 晚點再買｜等 ${state.waitRate === 0.7 ? '5 本 7 折' : '3 本 75 折'}`,
+          badgeClass: 'bg-stone-200 text-slate-800',
+          borderClass: 'border-stone-200',
+          title: `把這 ${waitList.length} 本先留到下波大促（預估 ${fmtNT(sub)}）`,
+          desc: waitDesc.replace(/\*\*/g, ''),
+          items: waitList.map(b => ({
+            title: b.title,
+            sub: `目前 ${fmtNT(b.currentPrice)} → 等大促 ${fmtNT(b.waitPrice)}（省 ${Math.round(b.currentPrice - b.waitPrice)} 元）`,
+            price: fmtNT(b.waitPrice)
+          }))
+        }));
+        plainLines.push(`Step ${stepNum - 1}｜先放待購清單等大促（${waitList.length} 本，預估 ${fmtNT(sub)}，比現在省 ${fmtNT(saveVsNow)}）：`);
+        waitList.forEach(b => plainLines.push(`  - 《${b.title}》現價 ${fmtNT(b.currentPrice)} → 目標 ${fmtNT(b.waitPrice)}`));
+        plainLines.push('');
+      }
+
+      // STEP E: Trap & Bonus Points Reminder
+      const vouchersAvail = Math.floor((Number(state.bonusPoints) || 0) / 800);
+      const trapSummary = trapBooks.length > 0
+        ? `你的書單中有 <strong>${trapBooks.length} 本書踩在領書額度倒虧區</strong>（${trapBooks.slice(0, 4).map(b => `《${escapeHtml(b.title.slice(0, 10))}》`).join('、')}${trapBooks.length > 4 ? ' 等' : ''}），千萬別誤用領書額度換它們。`
+        : '這批書單沒有踩到領書額度倒虧區。';
+
+      stepsHtml.push(`
+        <div class="rounded-2xl border border-stone-200 bg-white p-5 card-shadow">
+          <div class="flex items-center gap-2 text-sm font-bold text-slate-800">
+            <i data-lucide="shield-alert" class="h-4 w-4 text-rose-500"></i>
+            <span>避雷與紅利小叮嚀</span>
+          </div>
+          <ul class="mt-2.5 space-y-1.5 text-xs leading-relaxed text-slate-600">
+            <li>• ${trapSummary}</li>
+            <li>• 你目前有 <strong>${state.bonusPoints.toLocaleString('zh-TW')} 點紅利</strong>，可換 <strong>${vouchersAvail} 張「滿 250 折 50」折價券</strong>（800 點／張，效益幾乎是 7,500 點換領書額度的 2 倍），留給偶爾想單買一本 250～333 元急看書時最划算。</li>
+            ${state.accountCoupons > 0 ? `<li>• 結帳前別忘了檢查你帳號內偵測到的 <strong>${state.accountCoupons} 組優惠碼</strong>，看門檻是否能直接套用！</li>` : ''}
+          </ul>
+        </div>
+      `);
+
+      container.innerHTML = stepsHtml.join('');
+      lastPlaybookText = plainLines.join('\n');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderStepCard({ stepNum, badge, badgeClass, borderClass, title, desc, items, extraHtml = '' }) {
+      return `
+        <div class="rounded-2xl border bg-white p-5 card-shadow ${borderClass}">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${badgeClass}">${escapeHtml(badge)}</span>
+            <span class="text-xs font-semibold text-slate-400">STEP ${stepNum}</span>
+          </div>
+          <h3 class="mt-2 text-base font-bold text-slate-900">${escapeHtml(title)}</h3>
+          <p class="mt-1 text-xs leading-relaxed text-slate-600">${escapeHtml(desc)}</p>
+          ${extraHtml}
+          <ul class="mt-3 divide-y divide-stone-100 rounded-xl border border-stone-200/80 bg-stone-50/50">
+            ${items.map(it => `
+              <li class="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
+                <div class="min-w-0">
+                  <div class="font-semibold text-slate-900">${escapeHtml(it.title)}</div>
+                  <div class="mt-0.5 text-[11px] text-slate-500">${escapeHtml(it.sub)}</div>
+                </div>
+                <div class="shrink-0 font-bold text-slate-900">${escapeHtml(it.price)}</div>
+              </li>
+            `).join('')}
+          </ul>
+        </div>`;
+    }
+
+    // ==================== RENDER: OPTIMIZER PAGE ====================
+    function renderOptimizer() {
+      const analyzed = state.books.map(b => analyzeBook(b, state));
+
+      const couponBadge = document.getElementById('detected-coupon-badge');
+      if (state.accountCoupons > 0) {
+        couponBadge.textContent = `帳號內有 ${state.accountCoupons} 組優惠碼`;
+        couponBadge.classList.remove('hidden');
+      } else {
+        couponBadge.classList.add('hidden');
+      }
+
+      const dailyBanner = document.getElementById('daily-deal-banner');
+      if (state.dailyDeal) {
+        document.getElementById('daily-deal-text').textContent = state.dailyDeal;
+        dailyBanner.classList.remove('hidden');
+      } else {
+        dailyBanner.classList.add('hidden');
+      }
+
+      const voucherCount = Math.floor((Number(state.bonusPoints) || 0) / 800);
+      document.getElementById('cfg-vouchers-label').textContent = `可換 ${voucherCount} 張折50`;
+      document.getElementById('th-wait-price').textContent = state.waitRate === 0.7 ? '等 7 折' : '等 75 折';
+
+      const sumOrig = analyzed.reduce((s, b) => s + b.originalPrice, 0);
+      const sumCart = analyzed.reduce((s, b) => s + b.currentPrice, 0);
+      const sumCartDisc = sumOrig - sumCart;
+      const sumOpt = analyzed.reduce((s, b) => s + b.bestPrice, 0);
+      const extraSave = Math.max(0, Math.round(sumCart - sumOpt));
+      const totalSave = Math.max(0, Math.round(sumOrig - sumOpt));
+      const effRate = sumOrig > 0 ? fmtZhe(sumOpt / sumOrig) : '—';
+
+      document.getElementById('kpi-orig').textContent = fmtNT(sumOrig);
+      document.getElementById('kpi-count').textContent = `共 ${analyzed.length} 本書`;
+      document.getElementById('kpi-cart').textContent = fmtNT(sumCart);
+      document.getElementById('kpi-cart-disc').textContent = `已折抵 -${fmtNT(sumCartDisc)}`;
+      document.getElementById('kpi-opt').textContent = fmtNT(sumOpt);
+      document.getElementById('kpi-opt-rate').textContent = `實質約 ${effRate}`;
+      document.getElementById('kpi-extra-save').textContent = fmtNT(extraSave);
+      document.getElementById('kpi-total-save').textContent = `共比原價省 ${fmtNT(totalSave)}`;
+
+      const buyNowList = analyzed.filter(b => b.action === 'buy_now');
+      const creditList = analyzed.filter(b => b.action === 'credit');
+      const waitList = analyzed.filter(b => b.action === 'wait');
+      const urgentList = analyzed.filter(b => b.action === 'urgent_buy');
+
+      const totalCreditsNeeded = creditList.reduce((s, b) => s + b.creditsNeeded, 0);
+      const creditGap = Math.max(0, totalCreditsNeeded - state.existingCredits);
+      const creditHint = creditList.length === 0
+        ? '目前沒有落在黃金區的書籍。'
+        : creditGap === 0
+          ? `共需 ${totalCreditsNeeded} 點，手邊額度直接夠換。`
+          : `共需 ${totalCreditsNeeded} 點（差 ${creditGap} 點，${totalCreditsNeeded >= 4 ? '適合開一組嗜讀999' : '有需要再補開999'}）。`;
+
+      const waitSaveTotal = Math.round(waitList.reduce((s, b) => s + (b.currentPrice - b.waitPrice), 0));
+
+      document.getElementById('batch-cards-container').innerHTML = [
+        renderBatchCard({
+          icon: 'flame', accent: 'border-amber-200 bg-amber-50/55', titleColor: 'text-amber-900', badgeColor: 'bg-amber-200/80 text-amber-900',
+          title: '立刻結帳組', count: buyNowList.length, subtotal: buyNowList.reduce((s, b) => s + b.bestPrice, 0),
+          note: buyNowList.some(b => b.hasStackedPromo) ? '有折上折神價，請留意截止日與滿件條件。' : '目前折扣已勝過等大促，可直接收。',
+          items: buyNowList, emptyText: '目前無需立刻搶購的書籍'
+        }),
+        renderBatchCard({
+          icon: 'ticket', accent: 'border-teal-200 bg-teal-50/45', titleColor: 'text-[#006475]', badgeColor: 'bg-teal-100 text-[#006475]',
+          title: '嗜讀 999 領書額度組', count: creditList.length, subtotal: creditList.reduce((s, b) => s + b.bestPrice, 0),
+          note: creditHint, items: creditList, emptyText: '無黃金區（222-250 / 444-500元）書籍'
+        }),
+        renderBatchCard({
+          icon: 'clock', accent: 'border-stone-200 bg-white', titleColor: 'text-slate-800', badgeColor: 'bg-stone-200 text-slate-800',
+          title: `待購清單組（等 ${state.waitRate === 0.7 ? '7 折' : '75 折'}）`, count: waitList.length, subtotal: waitList.reduce((s, b) => s + b.bestPrice, 0),
+          note: waitList.length > 0 ? `留到大促再買，比現在多省 ${fmtNT(waitSaveTotal)}。` : '沒有需要等大促的書。',
+          items: waitList, emptyText: '無待等大促書籍'
+        }),
+        renderBatchCard({
+          icon: 'zap', accent: 'border-indigo-200 bg-indigo-50/45', titleColor: 'text-indigo-900', badgeColor: 'bg-indigo-100 text-indigo-800',
+          title: '急買拆單組', count: urgentList.length, subtotal: urgentList.reduce((s, b) => s + b.bestPrice, 0),
+          note: '於下方表格點「可等 → 急買」即可加入試算。', items: urgentList, emptyText: '尚未標記今天就要看的書'
+        })
+      ].join('');
+
+      const tbody = document.getElementById('book-table-body');
+      if (analyzed.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="px-6 py-10 text-center text-sm text-slate-400">書單目前是空的，請在上方貼上讀墨購物車文字，或點擊「載入 5 本示範書單」。</td></tr>`;
+      } else {
+        tbody.innerHTML = analyzed.map(b => {
+          const actionBadge = {
+            buy_now: `<span class="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">🔥 立刻買</span>`,
+            credit: `<span class="inline-flex items-center rounded-full bg-teal-100 px-2 py-0.5 text-[11px] font-semibold text-[#006475]">🎫 額度 ${b.creditsNeeded}點</span>`,
+            wait: `<span class="inline-flex items-center rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">⏳ 等 ${state.waitRate === 0.7 ? '7折' : '75折'}</span>`,
+            urgent_buy: `<span class="inline-flex items-center rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-800">⚡ 急買</span>`
+          }[b.action];
+
+          const promoTags = (b.matchedPromos || []).map(p =>
+            `<span title="${escapeHtml(p)}" class="inline-block cursor-help rounded bg-sky-50 px-1.5 py-0.5 text-[11px] text-sky-800 border border-sky-100">${escapeHtml(shortenPromo(p))}</span>`
+          ).join(' ');
+
+          const creditCell = b.isCreditTrap
+            ? `<div class="font-semibold text-rose-600">${b.creditsNeeded}點 (${b.creditCost})</div><div class="text-[10px] text-rose-500">⚠️ 倒虧 ${Math.round(b.creditCost - b.originalPrice)}</div>`
+            : b.isCreditSweetSpot
+              ? `<div class="font-bold text-emerald-700">${b.creditsNeeded}點 (${b.creditCost})</div><div class="text-[10px] text-emerald-600">★ 黃金區</div>`
+              : `<div class="text-slate-600">${b.creditsNeeded}點 (${b.creditCost})</div>`;
+
+          const cartCell = b.discountAmt > 0
+            ? `<div class="font-bold text-rose-600">${fmtNT(b.currentPrice)}</div><div class="text-[10px] text-slate-400">${fmtZhe(b.currentPrice / b.originalPrice)}</div>`
+            : `<div class="text-slate-700">${fmtNT(b.currentPrice)}</div>`;
+
+          return `
+            <tr class="hover:bg-stone-50/80 transition">
+              <td class="px-4 py-2.5 max-w-xs">
+                <div class="font-semibold text-slate-900 leading-snug">${escapeHtml(b.title)}</div>
+                ${promoTags ? `<div class="mt-1 flex flex-wrap gap-1">${promoTags}</div>` : `<div class="mt-0.5 text-[11px] text-slate-400">${escapeHtml(b.publisher || '目前原價')}</div>`}
+              </td>
+              <td class="px-3 py-2.5 text-right font-medium text-slate-500">${fmtNT(b.originalPrice)}</td>
+              <td class="px-3 py-2.5 text-right">${cartCell}</td>
+              <td class="px-3 py-2.5 text-right">${creditCell}</td>
+              <td class="px-3 py-2.5 text-right font-semibold text-slate-800">${fmtNT(b.waitPrice)}</td>
+              <td class="px-3 py-2.5">
+                <div>${actionBadge}</div>
+                <div class="mt-0.5 text-[11px] text-slate-500">${escapeHtml(b.shortReason)}</div>
+              </td>
+              <td class="px-3 py-2.5 text-center">
+                <button type="button" data-action="toggle-urgent" data-id="${b.id}" class="rounded-lg border px-2.5 py-1 text-xs font-medium transition ${b.urgent ? 'border-indigo-300 bg-indigo-600 text-white' : 'border-stone-300 bg-white text-slate-600 hover:bg-stone-100'}">
+                  ${b.urgent ? '⚡ 急買' : '可等'}
+                </button>
+              </td>
+              <td class="px-3 py-2.5 text-center">
+                <button type="button" data-action="delete-book" data-id="${b.id}" class="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="移除此書">
+                  <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+              </td>
+            </tr>`;
+        }).join('');
+      }
+
+      // Also keep Strategy Playbook synced
+      renderStrategyPlaybook(analyzed);
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderBatchCard({ icon, accent, titleColor, badgeColor, title, count, subtotal, note, items, emptyText }) {
+      const listHtml = items.length === 0
+        ? `<p class="mt-1.5 text-xs text-slate-400">${escapeHtml(emptyText)}</p>`
+        : `<ul class="space-y-1.5 mt-2.5">
+            ${items.map(b => `
+              <li class="flex items-center justify-between gap-2 rounded-lg bg-white/85 px-2.5 py-1.5 text-xs border border-stone-200/70">
+                <div class="min-w-0">
+                  <div class="truncate font-semibold text-slate-800">${escapeHtml(b.title)}</div>
+                  <div class="text-[11px] text-slate-500">${escapeHtml(b.shortReason)}</div>
+                </div>
+                <div class="shrink-0 text-right font-bold text-slate-900">${fmtNT(b.bestPrice)}</div>
+              </li>
+            `).join('')}
+          </ul>`;
+
+      return `
+        <div class="rounded-2xl border p-4 card-shadow ${accent}">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <i data-lucide="${icon}" class="h-4 w-4 ${titleColor}"></i>
+              <h3 class="text-sm font-bold ${titleColor}">${escapeHtml(title)}</h3>
+            </div>
+            <span class="rounded-full px-2.5 py-0.5 text-xs font-bold ${badgeColor}">${count} 本 · ${fmtNT(subtotal)}</span>
+          </div>
+          <p class="mt-1 text-[11px] text-slate-600">${escapeHtml(note)}</p>
+          ${listHtml}
+        </div>`;
+    }
+
+    // ==================== QUICK SINGLE-BOOK CALCULATOR ====================
+    function renderQuickCalc(priceVal) {
+      const price = Math.max(1, Number(priceVal) || 252);
+      const credits = Math.ceil(price / 250);
+      const creditCost = Number((credits * state.creditUnitCost).toFixed(1));
+      const p75 = Math.round(price * 0.75);
+      const p70 = Math.round(price * 0.70);
+      const pVoucher = price >= 250 ? price - 50 : null;
+      const isTrap = creditCost > price;
+      const isSweet = creditCost <= p75;
+
+      const verdictBox = document.getElementById('quick-verdict-box');
+      if (isTrap) {
+        verdictBox.className = 'mt-5 rounded-xl border border-rose-200 bg-rose-50 p-4';
+        verdictBox.innerHTML = `
+          <div class="text-sm font-bold text-rose-800">⚠️ 領書額度大地雷！</div>
+          <p class="mt-1 text-xs leading-relaxed text-rose-700">
+            售價 <strong>${price} 元</strong>用嗜讀 999 需扣 <strong>${credits} 點（${creditCost} 元）</strong>，比原價貴 <strong>${Math.round(creditCost - price)} 元</strong>！
+            ${pVoucher !== null ? `急買改用紅利折 50（${pVoucher} 元）；` : ''}不急等 75 折（${p75} 元）或 7 折（${p70} 元）。
+          </p>`;
+      } else if (isSweet) {
+        verdictBox.className = 'mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4';
+        verdictBox.innerHTML = `
+          <div class="text-sm font-bold text-emerald-900">★ 嗜讀 999 黃金區間！直接用領書額度最省</div>
+          <p class="mt-1 text-xs leading-relaxed text-emerald-800">
+            售價 <strong>${price} 元</strong>只需 <strong>${credits} 點（${creditCost} 元，${fmtZhe(creditCost / price)}）</strong>，勝過 3 本 75 折（${p75} 元），不用等大促！
+          </p>`;
+      } else {
+        verdictBox.className = 'mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4';
+        verdictBox.innerHTML = `
+          <div class="text-sm font-bold text-amber-900">⏳ 建議等大促（3 本 75 折／5 本 7 折）</div>
+          <p class="mt-1 text-xs leading-relaxed text-amber-800">
+            售價 <strong>${price} 元</strong>用額度要 ${credits} 點（${creditCost} 元），等 3 本 75 折只要 <strong>${p75} 元</strong>。
+            ${pVoucher !== null && pVoucher < creditCost ? `急買用紅利折 50（${pVoucher} 元）更划算。` : `急買用 ${credits} 點額度（${creditCost} 元）最省。`}
+          </p>`;
+      }
+
+      document.getElementById('quick-compare-grid').innerHTML = `
+        <div class="rounded-xl border border-stone-200 bg-stone-50 p-3">
+          <p class="text-[11px] text-slate-500">嗜讀 999（${credits} 點）</p>
+          <p class="mt-0.5 text-lg font-bold ${isTrap ? 'text-rose-600' : isSweet ? 'text-emerald-700' : 'text-slate-800'}">NT$${creditCost}</p>
+        </div>
+        <div class="rounded-xl border border-stone-200 bg-stone-50 p-3">
+          <p class="text-[11px] text-slate-500">紅利 800 點（滿250折50）</p>
+          <p class="mt-0.5 text-lg font-bold text-slate-800">${pVoucher !== null ? 'NT$' + pVoucher : '未滿 250 元'}</p>
+        </div>
+        <div class="rounded-xl border border-stone-200 bg-stone-50 p-3">
+          <p class="text-[11px] text-slate-500">全站 3 本 75 折</p>
+          <p class="mt-0.5 text-lg font-bold text-[#007C91]">NT$${p75}</p>
+        </div>
+        <div class="rounded-xl border border-stone-200 bg-stone-50 p-3">
+          <p class="text-[11px] text-slate-500">年度挑戰 5 本 7 折</p>
+          <p class="mt-0.5 text-lg font-bold text-[#006475]">NT$${p70}</p>
+        </div>`;
+    }
+
+    // ==================== GEMINI VISION ====================
+    let selectedImageBase64 = '';
+    let selectedImageMime = 'image/png';
+
+    async function callGeminiVision() {
+      const apiKey = document.getElementById('gemini-api-key').value.trim();
+      const statusEl = document.getElementById('vision-status');
+      if (!apiKey) { showToast('請先填入 Gemini API Key，或改用右側免 API Key 方式'); return; }
+      if (!selectedImageBase64) { showToast('請先選擇一張購物車截圖'); return; }
+      try { localStorage.setItem('readmoo_gemini_key', apiKey); } catch (e) {}
+      statusEl.textContent = '辨識中...';
+
+      const prompt = `請從這張讀墨（Readmoo）購物車或願望清單截圖中抽出所有書籍，只回傳純 JSON 陣列（不要加 markdown 標記），格式為：
+[{"title":"書名","publisher":"出版社","author":"作者","originalPrice":原價數字,"currentPrice":折後價數字,"matchedPromos":["已符合優惠文字"]}]
+注意：若截圖顯示 NT$209 與「已折抵 -NT$106」，則 originalPrice 為 315、currentPrice 為 209。`;
+
+      try {
+        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: selectedImageMime, data: selectedImageBase64 } }] }]
+          })
+        });
+        if (!resp.ok) throw new Error(`API 錯誤 (${resp.status})`);
+        const data = await resp.json();
+        const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const arr = JSON.parse(raw.replace(/```json|```/g, '').trim());
+        if (!Array.isArray(arr) || arr.length === 0) throw new Error('未辨識到書籍');
+        importBooksArray(arr);
+        statusEl.textContent = `成功匯入 ${arr.length} 本！`;
+        showToast(`截圖辨識成功，已匯入 ${arr.length} 本書`);
+      } catch (err) {
+        statusEl.textContent = '失敗：' + err.message;
+        showToast('辨識失敗，請檢查 API Key 或改用「貼上購物車文字」');
+      }
+    }
+
+    function importBooksArray(arr) {
+      state.books = arr.map((item, idx) => {
+        const orig = Number(item.originalPrice) || Number(item.currentPrice) || 250;
+        const curr = Number(item.currentPrice) || orig;
+        return {
+          id: nextBookId++, title: item.title || `書籍 #${idx + 1}`,
+          publisher: item.publisher || '', author: item.author || '',
+          originalPrice: orig, currentPrice: curr, discountAmt: Math.max(0, orig - curr),
+          matchedPromos: Array.isArray(item.matchedPromos) ? item.matchedPromos : [],
+          eligiblePromos: Array.isArray(item.eligiblePromos) ? item.eligiblePromos : [],
+          urgent: Boolean(item.urgent)
+        };
+      });
+      renderOptimizer();
+    }
+
+    // ==================== NAVIGATION ====================
+    function switchMainTab(target) {
+      const tabs = [
+        { key: 'optimizer', btn: 'nav-optimizer', view: 'view-optimizer' },
+        { key: 'strategy', btn: 'nav-strategy', view: 'view-strategy' },
+        { key: 'rules', btn: 'nav-rules', view: 'view-rules' }
+      ];
+      tabs.forEach(t => {
+        const btn = document.getElementById(t.btn);
+        const view = document.getElementById(t.view);
+        const active = t.key === target;
+        btn.classList.toggle('tab-active', active);
+        btn.classList.toggle('text-slate-600', !active);
+        view.classList.toggle('hidden', !active);
+      });
+      if (target === 'rules') renderQuickCalc(document.getElementById('quick-price-input').value);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // ==================== EVENT WIRING ====================
+    document.addEventListener('DOMContentLoaded', () => {
+      try {
+        const savedKey = localStorage.getItem('readmoo_gemini_key');
+        if (savedKey) document.getElementById('gemini-api-key').value = savedKey;
+      } catch (e) {}
+
+      document.getElementById('nav-optimizer').addEventListener('click', () => switchMainTab('optimizer'));
+      document.getElementById('nav-strategy').addEventListener('click', () => switchMainTab('strategy'));
+      document.getElementById('nav-rules').addEventListener('click', () => switchMainTab('rules'));
+      document.getElementById('kpi-open-strategy').addEventListener('click', () => switchMainTab('strategy'));
+      document.getElementById('btn-back-to-cart').addEventListener('click', () => switchMainTab('optimizer'));
+
+      document.getElementById('btn-copy-playbook').addEventListener('click', () => {
+        if (!lastPlaybookText) { showToast('目前沒有可複製的攻略'); return; }
+        copyText(lastPlaybookText, '已複製文字版購書攻略！');
+      });
+
+      document.getElementById('toggle-import-btn').addEventListener('click', () => {
+        state.importCollapsed = !state.importCollapsed;
+        document.getElementById('import-body').classList.toggle('hidden', state.importCollapsed);
+        document.getElementById('toggle-import-label').textContent = state.importCollapsed ? '展開匯入區' : '收合匯入區';
+      });
+
+      const subtabs = [
+        { btn: 'subtab-paste', panel: 'panel-paste' },
+        { btn: 'subtab-manual', panel: 'panel-manual' },
+        { btn: 'subtab-image', panel: 'panel-image' }
+      ];
+      subtabs.forEach(({ btn, panel }) => {
+        document.getElementById(btn).addEventListener('click', () => {
+          subtabs.forEach(s => {
+            document.getElementById(s.btn).classList.toggle('subtab-active', s.btn === btn);
+            document.getElementById(s.btn).classList.toggle('text-slate-500', s.btn !== btn);
+            document.getElementById(s.panel).classList.toggle('hidden', s.panel !== panel);
+          });
+        });
+      });
+
+      document.getElementById('btn-parse-cart').addEventListener('click', () => {
+        const text = document.getElementById('cart-paste-input').value;
+        if (!text.trim()) { showToast('請先貼上讀墨購物車文字'); return; }
+        const res = parseReadmooCartText(text);
+        if (res.books.length === 0) {
+          document.getElementById('parse-status').textContent = '找不到書籍，請確認有複製到「贈書給朋友」與「NT$ 價格」。';
+          showToast('解析不到書籍');
+          return;
+        }
+        state.books = res.books;
+        state.accountCoupons = res.accountCoupons;
+        state.dailyDeal = res.dailyDeal;
+        document.getElementById('parse-status').textContent = `已解析 ${res.books.length} 本書`;
+        renderOptimizer();
+        showToast(`成功解析 ${res.books.length} 本書`);
+      });
+
+      document.getElementById('btn-load-sample').addEventListener('click', () => {
+        document.getElementById('cart-paste-input').value = SAMPLE_CART_TEXT;
+        const res = parseReadmooCartText(SAMPLE_CART_TEXT);
+        state.books = res.books; state.accountCoupons = res.accountCoupons; state.dailyDeal = res.dailyDeal;
+        document.getElementById('parse-status').textContent = `已載入 ${res.books.length} 本範例`;
+        renderOptimizer();
+        showToast('已重新載入 5 本示範書單');
+      });
+
+      document.getElementById('btn-clear-books').addEventListener('click', () => {
+        state.books = []; state.accountCoupons = 0; state.dailyDeal = '';
+        document.getElementById('cart-paste-input').value = '';
+        document.getElementById('parse-status').textContent = '';
+        renderOptimizer();
+        showToast('已清空書單');
+      });
+
+      document.getElementById('manual-add-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const title = document.getElementById('manual-title').value.trim();
+        const publisher = document.getElementById('manual-publisher').value.trim();
+        const orig = parseInt(document.getElementById('manual-orig').value, 10);
+        const currRaw = document.getElementById('manual-curr').value.trim();
+        const curr = currRaw ? parseInt(currRaw, 10) : orig;
+        const promo = document.getElementById('manual-promo').value.trim();
+        const urgent = document.getElementById('manual-urgent').checked;
+        if (!title || !orig) return;
+
+        state.books.push({
+          id: nextBookId++, title, publisher, author: '',
+          originalPrice: orig, currentPrice: curr, discountAmt: Math.max(0, orig - curr),
+          matchedPromos: promo ? [promo] : [], eligiblePromos: [], urgent
+        });
+        e.target.reset();
+        renderOptimizer();
+        showToast(`已新增《${title}》`);
+      });
+
+      document.getElementById('screenshot-file').addEventListener('change', e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        selectedImageMime = file.type || 'image/png';
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const dataUrl = ev.target.result;
+          selectedImageBase64 = String(dataUrl).split(',')[1] || '';
+          document.getElementById('screenshot-preview').src = dataUrl;
+          document.getElementById('screenshot-preview-wrap').classList.remove('hidden');
+        };
+        reader.readAsDataURL(file);
+      });
+
+      document.getElementById('btn-run-vision').addEventListener('click', callGeminiVision);
+
+      document.getElementById('btn-copy-prompt').addEventListener('click', () => {
+        const p = '請把這張讀墨購物車截圖裡的書轉成純 JSON 陣列（不要加說明文字），欄位為：title, publisher, originalPrice, currentPrice, matchedPromos（字串陣列）。注意若有「已折抵 -NT$X」，originalPrice 請填折後價+X。';
+        copyText(p, '已複製提示詞！');
+      });
+
+      document.getElementById('btn-import-json').addEventListener('click', () => {
+        const raw = document.getElementById('json-import-input').value.trim();
+        if (!raw) { showToast('請先貼上 JSON 內容'); return; }
+        try {
+          const arr = JSON.parse(raw.replace(/```json|```/g, '').trim());
+          if (!Array.isArray(arr)) throw new Error('格式需為 JSON 陣列 [...]');
+          importBooksArray(arr);
+          showToast(`已匯入 ${arr.length} 本書`);
+        } catch (err) {
+          showToast('JSON 格式錯誤：' + err.message);
+        }
+      });
+
+      document.getElementById('cfg-credits').addEventListener('input', e => {
+        state.existingCredits = Math.max(0, parseInt(e.target.value, 10) || 0); renderOptimizer();
+      });
+      document.getElementById('cfg-allow-new-999').addEventListener('change', e => {
+        state.allowNew999 = e.target.checked; renderOptimizer();
+      });
+      document.getElementById('cfg-credit-cost').addEventListener('change', e => {
+        state.creditUnitCost = parseFloat(e.target.value) || 166.5;
+        renderOptimizer(); renderQuickCalc(document.getElementById('quick-price-input').value);
+      });
+      document.getElementById('cfg-points').addEventListener('input', e => {
+        state.bonusPoints = Math.max(0, parseInt(e.target.value, 10) || 0); renderOptimizer();
+      });
+      document.getElementById('cfg-wait-rate').addEventListener('change', e => {
+        state.waitRate = parseFloat(e.target.value) || 0.75; renderOptimizer();
+      });
+
+      document.getElementById('book-table-body').addEventListener('click', e => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const id = parseInt(btn.getAttribute('data-id'), 10);
+        const action = btn.getAttribute('data-action');
+        if (action === 'toggle-urgent') {
+          const target = state.books.find(b => b.id === id);
+          if (target) { target.urgent = !target.urgent; renderOptimizer(); }
+        } else if (action === 'delete-book') {
+          state.books = state.books.filter(b => b.id !== id); renderOptimizer();
+        }
+      });
+
+      const qpInput = document.getElementById('quick-price-input');
+      const qpSlider = document.getElementById('quick-price-slider');
+      qpInput.addEventListener('input', e => {
+        const v = Math.max(1, parseInt(e.target.value, 10) || 1);
+        qpSlider.value = Math.min(800, Math.max(50, v)); renderQuickCalc(v);
+      });
+      qpSlider.addEventListener('input', e => {
+        qpInput.value = e.target.value; renderQuickCalc(e.target.value);
+      });
+
+      document.getElementById('cart-paste-input').value = SAMPLE_CART_TEXT;
+      const initRes = parseReadmooCartText(SAMPLE_CART_TEXT);
+      state.books = initRes.books; state.accountCoupons = initRes.accountCoupons; state.dailyDeal = initRes.dailyDeal;
+      document.getElementById('parse-status').textContent = `已解析 ${initRes.books.length} 本範例書`;
+      renderOptimizer();
+      renderQuickCalc(252);
+      // Auto-load live data/rules.json (updated daily via GitHub Actions)
+      (async () => {
+        try {
+          const resp = await fetch('./data/rules.json', { cache: 'no-store' });
+          if (!resp.ok) return;
+          const rules = await resp.json();
+          if (rules?.dailyDeal?.text && !state.dailyDeal) {
+            state.dailyDeal = rules.dailyDeal.text;
+          }
+          if (rules?.lastUpdated) {
+            const badge = document.getElementById('rules-updated-badge');
+            if (badge) badge.textContent = `資料更新：${rules.lastUpdated}`;
+          }
+          renderOptimizer();
+        } catch (e) {
+          // Opened via file:// or offline: silently keep defaults
+        }
+      })();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+{
+  "lastUpdated": "2026-12-26",
+  "dailyDeal": {
+    "date": "12/26",
+    "title": "為了好好活著，我們最終走向更壞",
+    "price": 99,
+    "text": "12/26 一日優惠開箱!!《為了好好活著，我們最終走向更壞》特價 99 元",
+    "url": "https://readmoo.com/book/210154275000101"
+  },
+  "creditPlan": {
+    "name": "嗜讀 999",
+    "packPrice": 999,
+    "packPoints": 6,
+    "unitCost": 166.5,
+    "effectiveUnitCostWithBonus": 156,
+    "tierStep": 250,
+    "expiryMonths": 6
+  },
+  "bonusPoints": {
+    "earnRate": 1,
+    "voucherCost": 800,
+    "voucherThreshold": 250,
+    "voucherDiscount": 50,
+    "voucherExpiryDays": 30,
+    "creditRedeemCost": 7500
+  },
+  "topUpPromo": {
+    "threshold": 5000,
+    "bonusPoints": 7500
+  },
+  "activeSitewidePromos": [
+    {
+      "title": "2026 年度百大排行榜 3 本 78 折",
+      "until": "2027/01/24",
+      "note": "可留意與出版社單本特價是否觸發折上折"
+    },
+    {
+      "title": "年度閱讀挑戰（預估 1 月初開跑）",
+      "until": "2027/01",
+      "note": "依往例接受挑戰即贈全站 5 本以上 7 折券"
+    },
+    {
+      "title": "台北國際書展（預估 2 月初）",
+      "until": "2027/02",
+      "note": "全站 3 本 75 折波段登場＋每日答題領券"
+    }
+  ],
+  "latestOfficialAnnouncements": [
+    {
+      "title": "讀墨 mooInk Chill 木紋 10 週年紀念款開放預購，復刻首代木紋設計！早鳥優惠價 6,999 元限額開搶，mooInk 推出購書 85 折「犢享價」",
+      "until": "2026-12-24 公告",
+      "note": "來源：Readmoo 閱讀最前線官方公告",
+      "url": "https://news.readmoo.com/2026/12/24/10-chill/"
+    },
+    {
+      "title": "讀墨十四週年慶，豐富優惠邀犢友與書一 Chill 漫遊～金馬限量聯名 Chill 亮相、閱讀器全面 82 折，三本 75 折即將波段上線！",
+      "until": "2026-09-24 公告",
+      "note": "來源：Readmoo 閱讀最前線官方公告",
+      "url": "https://news.readmoo.com/2026/09/24/14th/"
+    }
+  ]
+}
