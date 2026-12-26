@@ -6,6 +6,7 @@ updates data/rules.json safely, and preserves previous values on any fetch error
 """
 import datetime
 import email.utils
+import gzip
 import html
 import json
 import os
@@ -14,7 +15,10 @@ import urllib.request
 import xml.etree.ElementTree as ET
 
 RULES_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "rules.json")
-USER_AGENT = "Mozilla/5.0 (compatible; ReadmooDealOptimizerBot/1.0; +https://github.com/)"
+USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
 TAIPEI_TZ = datetime.timezone(datetime.timedelta(hours=8))
 
 OFFICIAL_RSS_FEEDS = (
@@ -22,6 +26,11 @@ OFFICIAL_RSS_FEEDS = (
     "https://news.readmoo.com/tag/%E8%AE%80%E5%A2%A8/feed/",
     "https://news.readmoo.com/tag/%E5%84%AA%E6%83%A0/feed/",
     "https://news.readmoo.com/tag/%E6%9B%B8%E5%B1%95/feed/",
+)
+
+OFFICIAL_WP_API_URLS = (
+    "https://news.readmoo.com/wp-json/wp/v2/posts?per_page=30&_fields=date,link,title",
+    "https://news.readmoo.com/wp-json/wp/v2/posts?search=%E5%84%AA%E6%83%A0&per_page=10&_fields=date,link,title",
 )
 
 PROMO_KEYWORDS = (
@@ -50,9 +59,18 @@ PROMO_KEYWORDS = (
 
 
 def fetch_text(url: str, timeout: int = 15) -> str:
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    headers = {
+        "User-Agent": USER_AGENT,
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,application/json;q=0.8,*/*;q=0.7",
+        "Accept-Language": "zh-TW,zh;q=0.9,en;q=0.8",
+    }
+    req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return resp.read().decode("utf-8", errors="ignore")
+        raw = resp.read()
+        encoding = (resp.headers.get("Content-Encoding") or "").lower()
+        if encoding == "gzip" or raw.startswith(b"\x1f\x8b"):
+            raw = gzip.decompress(raw)
+        return raw.decode("utf-8", errors="ignore")
 
 
 def _strip_tags(text: str) -> str:
@@ -221,13 +239,57 @@ def extract_official_promos_from_rss(
     return found
 
 
+def extract_official_promos_from_wp_json(
+    json_text: str,
+    now: datetime.datetime,
+    max_age_days: int = 120,
+):
+    """Fallback: scan Readmoo WordPress REST API posts for major promotions."""
+    found = []
+    cutoff = now - datetime.timedelta(days=max_age_days)
+    try:
+        posts = json.loads(json_text)
+        if not isinstance(posts, list):
+            return found
+        for post in posts:
+            rendered_title = ((post.get("title") or {}).get("rendered") or "")
+            title = _strip_tags(rendered_title)
+            link = (post.get("link") or "").strip()
+            date_str = (post.get("date") or "")[:10]
+            if not title or not any(k in title for k in PROMO_KEYWORDS):
+                continue
+            pub_dt = None
+            if len(date_str) == 10:
+                try:
+                    pub_dt = datetime.datetime.strptime(date_str, "%Y-%m-%d").replace(tzinfo=TAIPEI_TZ)
+                except ValueError:
+                    pub_dt = None
+            if pub_dt is not None and pub_dt < cutoff:
+                continue
+            found.append((
+                pub_dt,
+                {
+                    "title": title,
+                    "until": f"{pub_dt.strftime('%Y-%m-%d')} 公告" if pub_dt else "近期公告",
+                    "note": "來源：Readmoo 閱讀最前線官方公告",
+                    "url": link,
+                },
+            ))
+    except Exception as e:
+        print(f"[WARN] WP JSON parse error: {e}")
+    return found
+
+
 def fetch_official_promos(now: datetime.datetime, max_age_days: int = 120):
-    """Fetch, deduplicate, and sort recent official Readmoo promo announcements across RSS feeds."""
+    """Fetch, deduplicate, and sort recent official Readmoo promo announcements (RSS + WP API fallback)."""
     seen = set()
     collected = []
     for url in OFFICIAL_RSS_FEEDS:
         try:
             rss_xml = fetch_text(url)
+            if not rss_xml.strip():
+                print(f"[WARN] Empty RSS response body ({url})")
+                continue
             for pub_dt, item in extract_official_promos_from_rss(
                 rss_xml, now, max_age_days=max_age_days
             ):
@@ -238,6 +300,25 @@ def fetch_official_promos(now: datetime.datetime, max_age_days: int = 120):
                 collected.append((pub_dt, item))
         except Exception as e:
             print(f"[WARN] Failed to fetch Readmoo RSS ({url}): {e}")
+
+    if not collected:
+        print("[INFO] RSS yielded no promos; trying Readmoo WordPress REST API fallback...")
+        for url in OFFICIAL_WP_API_URLS:
+            try:
+                wp_json = fetch_text(url)
+                if not wp_json.strip():
+                    print(f"[WARN] Empty WP API response body ({url})")
+                    continue
+                for pub_dt, item in extract_official_promos_from_wp_json(
+                    wp_json, now, max_age_days=max_age_days
+                ):
+                    dedup_key = item["url"] or item["title"]
+                    if dedup_key in seen:
+                        continue
+                    seen.add(dedup_key)
+                    collected.append((pub_dt, item))
+            except Exception as e:
+                print(f"[WARN] Failed to fetch Readmoo WP API ({url}): {e}")
 
     min_dt = datetime.datetime.min.replace(tzinfo=TAIPEI_TZ)
     collected.sort(key=lambda pair: pair[0] if pair[0] is not None else min_dt, reverse=True)
