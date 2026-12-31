@@ -6,7 +6,7 @@
 - `index.html`：主程式（會自動 `fetch('./data/rules.json')` 載入最新每日特價與全站活動，並支援 `file://` 本機離線開啟的 fallback）。
 - `data/rules.json`：每日特價、嗜讀 999 規則、紅利兌換門檻、最新全站活動清單。
 - `scripts/update_promos.py`：每日自動抓取公開優惠整理頁與讀墨官方新聞 RSS，更新 `data/rules.json` 的 Python 腳本。
-- `.github/workflows/update-promos.yml`：每日台灣時間 08:30 自動跑腳本並 commit 回 repo 的 GitHub Actions 排程。
+- `.github/workflows/update-promos.yml`：每日台灣時間 07:17 與 09:17 自動跑腳本並 commit 回 repo 的 GitHub Actions 排程。
 
 ## 請依序幫使用者完成以下任務
 1. **測試並強化自動更新腳本 (`scripts/update_promos.py`)**：

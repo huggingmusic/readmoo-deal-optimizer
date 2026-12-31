@@ -84,8 +84,9 @@ def _parse_attr(attrs: str, name: str) -> str:
     return html.unescape(m.group(1) if m.group(1) is not None else m.group(2)).strip()
 
 
-def _build_deal(today_md: str, title: str, price: int, url: str = "") -> dict:
+def _build_deal(today_iso: str, today_md: str, title: str, price: int, url: str = "") -> dict:
     return {
+        "isoDate": today_iso,
         "date": today_md,
         "title": title,
         "price": price,
@@ -119,7 +120,7 @@ def extract_daily_deal_from_evolvingvillage(page_html: str, today_iso: str, toda
             if price_m:
                 price = int(price_m.group(1))
         if price is None:
-            price = 99
+            continue
 
         badge_m = re.search(r'<span\s+class="eW[^"]*">(.*?)</span>', inner, re.S)
         badge = _strip_tags(badge_m.group(1)) if badge_m else ""
@@ -135,19 +136,24 @@ def extract_daily_deal_from_evolvingvillage(page_html: str, today_iso: str, toda
 
     if cards:
         page_updated_today = f"更新於 {today_md}" in page_html
+        md_badge_re = re.compile(rf"(?<!\d){re.escape(today_md)}\s*限定")
         # Priority 1: exact data-day match
         for c in cards:
             if c["data_day"] == today_iso:
-                return _build_deal(today_md, c["title"], c["price"], c["href"])
-        # Priority 2: explicit M/D 限定 badge
+                return _build_deal(today_iso, today_md, c["title"], c["price"], c["href"])
+        # Priority 2: explicit M/D 限定 badge (reject cards whose data-day contradicts today_iso)
         for c in cards:
-            if f"{today_md} 限定" in c["badge"] or f"{today_md}限定" in c["badge"]:
-                return _build_deal(today_md, c["title"], c["price"], c["href"])
+            if c["data_day"] and c["data_day"] != today_iso:
+                continue
+            if md_badge_re.search(c["badge"]):
+                return _build_deal(today_iso, today_md, c["title"], c["price"], c["href"])
         # Priority 3: 今天限定 badge (only if no cards have data-day or page updated today)
         if not has_data_day or page_updated_today:
             for c in cards:
+                if c["data_day"] and c["data_day"] != today_iso:
+                    continue
                 if "今天限定" in c["badge"]:
-                    return _build_deal(today_md, c["title"], c["price"], c["href"])
+                    return _build_deal(today_iso, today_md, c["title"], c["price"], c["href"])
 
     # 2. Fallback: plain text line scan
     clean = re.sub(r"<script[^>]*>.*?</script>", "", page_html, flags=re.S | re.I)
@@ -155,18 +161,18 @@ def extract_daily_deal_from_evolvingvillage(page_html: str, today_iso: str, toda
     clean = html.unescape(re.sub(r"<[^>]+>", "\n", clean))
     lines = [line.strip() for line in clean.splitlines() if line.strip()]
     updated_today = any(f"更新於 {today_md}" in line for line in lines)
+    md_line_re = re.compile(rf"(?<!\d){re.escape(today_md)}\s*限定")
 
     for i, line in enumerate(lines):
         matched_marker = (
-            f"{today_md} 限定" in line
-            or f"{today_md}限定" in line
+            bool(md_line_re.search(line))
             or (updated_today and "今天限定" in line)
         )
         if not matched_marker:
             continue
 
         window = lines[max(0, i - 8):i]
-        price = 99
+        price = None
         price_found = False
         title = ""
         j = len(window) - 1
@@ -188,8 +194,8 @@ def extract_daily_deal_from_evolvingvillage(page_html: str, today_iso: str, toda
                 break
             j -= 1
 
-        if title:
-            return _build_deal(today_md, title, price)
+        if title and price_found and price is not None:
+            return _build_deal(today_iso, today_md, title, price)
 
     return None
 
@@ -206,6 +212,11 @@ def _parse_pub_date(pub_date: str):
         return None
 
 
+def _title_matches_promo(title: str) -> bool:
+    compact = re.sub(r"\s+", "", title)
+    return any(k in compact for k in PROMO_KEYWORDS)
+
+
 def extract_official_promos_from_rss(
     xml_text: str,
     now: datetime.datetime,
@@ -220,7 +231,7 @@ def extract_official_promos_from_rss(
             title = html.unescape((item.findtext("title") or "").strip())
             pub_date = (item.findtext("pubDate") or "").strip()
             link = (item.findtext("link") or "").strip()
-            if not title or not any(k in title for k in PROMO_KEYWORDS):
+            if not title or not _title_matches_promo(title):
                 continue
             pub_dt = _parse_pub_date(pub_date)
             if pub_dt is not None and pub_dt < cutoff:
@@ -252,11 +263,13 @@ def extract_official_promos_from_wp_json(
         if not isinstance(posts, list):
             return found
         for post in posts:
+            if not isinstance(post, dict):
+                continue
             rendered_title = ((post.get("title") or {}).get("rendered") or "")
             title = _strip_tags(rendered_title)
             link = (post.get("link") or "").strip()
             date_str = (post.get("date") or "")[:10]
-            if not title or not any(k in title for k in PROMO_KEYWORDS):
+            if not title or not _title_matches_promo(title):
                 continue
             pub_dt = None
             if len(date_str) == 10:
@@ -284,11 +297,13 @@ def fetch_official_promos(now: datetime.datetime, max_age_days: int = 120):
     """Fetch, deduplicate, and sort recent official Readmoo promo announcements (RSS + WP API fallback)."""
     seen = set()
     collected = []
+    rss_had_error = False
     for url in OFFICIAL_RSS_FEEDS:
         try:
             rss_xml = fetch_text(url)
             if not rss_xml.strip():
                 print(f"[WARN] Empty RSS response body ({url})")
+                rss_had_error = True
                 continue
             for pub_dt, item in extract_official_promos_from_rss(
                 rss_xml, now, max_age_days=max_age_days
@@ -300,9 +315,10 @@ def fetch_official_promos(now: datetime.datetime, max_age_days: int = 120):
                 collected.append((pub_dt, item))
         except Exception as e:
             print(f"[WARN] Failed to fetch Readmoo RSS ({url}): {e}")
+            rss_had_error = True
 
-    if not collected:
-        print("[INFO] RSS yielded no promos; trying Readmoo WordPress REST API fallback...")
+    if not collected or (rss_had_error and len(collected) < 2):
+        print("[INFO] Trying Readmoo WordPress REST API fallback...")
         for url in OFFICIAL_WP_API_URLS:
             try:
                 wp_json = fetch_text(url)
