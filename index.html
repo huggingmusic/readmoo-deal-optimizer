@@ -99,7 +99,7 @@
 
           <div id="import-body" class="border-t border-stone-100 px-5 py-4">
             <div class="mb-3 flex gap-5 border-b border-stone-200 text-xs sm:text-sm">
-              <button id="subtab-paste" type="button" class="subtab-active pb-2 transition">貼上購物車文字（Cmd+A → Cmd+C）</button>
+              <button id="subtab-paste" type="button" class="subtab-active pb-2 transition">貼上購物車／願望清單文字（Cmd+A → Cmd+C）</button>
               <button id="subtab-manual" type="button" class="pb-2 text-slate-500 transition hover:text-slate-800">手動新增單書</button>
               <button id="subtab-image" type="button" class="pb-2 text-slate-500 transition hover:text-slate-800">截圖辨識 / JSON 匯入</button>
             </div>
@@ -107,9 +107,9 @@
             <!-- Sub-tab 1: Paste -->
             <div id="panel-paste" class="space-y-2.5">
               <p class="text-xs text-slate-500">
-                在讀墨購物車頁按 <kbd class="rounded border border-stone-300 bg-stone-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-700">Cmd+A</kbd> → <kbd class="rounded border border-stone-300 bg-stone-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-700">Cmd+C</kbd> 貼進下方，即自動解析原價、折後價與優惠。
+                在讀墨購物車或願望清單頁按 <kbd class="rounded border border-stone-300 bg-stone-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-700">Cmd+A</kbd> → <kbd class="rounded border border-stone-300 bg-stone-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-700">Cmd+C</kbd> 貼進下方，自動略過按鈕雜訊與推薦書區塊，解析原價、特價與優惠。
               </p>
-              <textarea id="cart-paste-input" rows="3" placeholder="直接把讀墨購物車全選複製的文字貼在這裡..." class="w-full rounded-xl border border-stone-300 bg-stone-50/70 p-2.5 text-xs leading-relaxed text-slate-800 focus:border-[#007C91] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#007C91]/20"></textarea>
+              <textarea id="cart-paste-input" rows="3" placeholder="直接把讀墨購物車或願望清單全選複製的文字貼在這裡..." class="w-full rounded-xl border border-stone-300 bg-stone-50/70 p-2.5 text-xs leading-relaxed text-slate-800 focus:border-[#007C91] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#007C91]/20"></textarea>
               <div class="flex flex-wrap items-center gap-2">
                 <button id="btn-parse-cart" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-[#007C91] px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#006475]">
                   <i data-lucide="wand-2" class="h-3.5 w-3.5"></i>
@@ -596,7 +596,7 @@ NT$ 1,476`;
 
     // ==================== PARSER ====================
     function parseReadmooCartText(rawText) {
-      const lines = rawText
+      const rawLines = rawText
         .replace(/\r\n/g, '\n')
         .split('\n')
         .map(l => l.trim())
@@ -604,93 +604,374 @@ NT$ 1,476`;
 
       let accountCoupons = 0;
       let dailyDeal = '';
-      for (const l of lines) {
+      for (const l of rawLines) {
         const cm = l.match(/可使用的優惠碼（共\s*(\d+)\s*組）/);
         if (cm) accountCoupons = parseInt(cm[1], 10);
         if (l.includes('一日優惠開箱')) {
-          dailyDeal = l.replace(/加入購物車$/, '').trim();
+          dailyDeal = l.replace(/(?:加入|加到)購物車$/, '').trim();
         }
       }
 
+      const INLINE_TAG_SET = new Set([
+        '電子書', '有聲書', '流式', '版式', '漫畫', '雜誌',
+        '試閱', '免費試閱', '立即試閱', '新書', '預購', '套書', '全套', '單本',
+        '特價中', '限時特價', '熱銷', '暢銷', '暢銷榜', '推薦',
+        '領書額度', '可用領書額度', '贈書'
+      ]);
+
+      const BOUNDARY_NOISE_SET = new Set([
+        '加到購物車', '加入購物車',
+        '移至願望清單', '加入願望清單', '加到願望清單',
+        '移至待購清單', '加到待購清單',
+        '移除願望清單', '從願望清單移除', '取消收藏', '收藏',
+        '刪除', '移除',
+        '立即購買', '直接購買', '馬上去買',
+        '已購', '已購買', '已擁有', '已在購物車', '已在書櫃',
+        '贈書給朋友', '買來送人', '開始閱讀', '加入書櫃', '查看詳情',
+        'Readmoo讀墨電子書', 'Readmoo 讀墨電子書', '讀墨電子書',
+        '購物車', '付款方式', '待購清單', '願望清單', '我的願望清單',
+        '最近瀏覽', '最近加入', '商品明細', '數量', '售價', '小計',
+        '已符合優惠：', '適用優惠：', '已符合優惠商品', '使用優惠碼', '使用',
+        '繼續逛逛', '結帳', '前往結帳', '全選', '全部加入購物車', '批次操作',
+        '排序', '排序方式', '由新到舊', '由舊到新', '價格由低到高', '價格由高到低',
+        '最新加入', '折扣最多', '全部', '首頁', '分類', '會員中心',
+        '我的書櫃', '書櫃', '搜尋', '登入', '登出', '通知',
+        '優惠券', '紅利點數', '閱讀器', 'mooInk', '閱讀最前線',
+        '免費', '免費領取'
+      ]);
+
+      const BOTTOM_SECTION_RE = /^(?:猜你喜歡|推薦書籍|為你推薦|相關推薦|熱門推薦|精選推薦|更多推薦|你可能也喜歡|你可能感興趣|買了這[本些]書的人也買了|看過這[本些]書的人也看過|其他人也買了|其他人也看過|大家都在看|延伸閱讀推薦|關於讀墨|關於我們|服務條款|隱私權政策|客服中心|©\s*(?:20\d\d|Readmoo))/i;
+
+      const PRICE_LABEL_PREFIX = '(?:(?:原價|定價|售價|特價|優惠價|促銷價|會員價|紙書價|網路價|電子書價|直購價)\\s*[：:]?\\s*)?';
+      const NT_PRICE_UNIT = '(?:NT\\$|NTD|TWD)\\s*[\\d,]+(?:\\s*元)?';
+      const NT_LINE_RE = new RegExp(`^${PRICE_LABEL_PREFIX}${NT_PRICE_UNIT}(?:\\s*(?:\\/|\\||-|～|~|→)?\\s*${PRICE_LABEL_PREFIX}${NT_PRICE_UNIT})?$`, 'i');
+      const YUAN_LINE_RE = /^(?:(?:原價|定價|售價|特價|優惠價|促銷價|會員價|紙書價|網路價|電子書價|直購價)\s*[：:]?\s*)?[\d,]+\s*元$/;
+
+      const PUBLISHER_HINT_RE = /(?:出版|書店|文化|天下|時報|遠流|臉譜|麥田|皇冠|商周|大塊|八旗|木馬|聯經|印刻|寶瓶|究竟|方智|三采|尖端|東立|角川|青文|長鴻)/;
+
+      function extractBookPrices(line) {
+        if (!line) return [];
+        if (/已折抵|折抵|現省|已省|訂單小計|促銷折抵|訂單總計|滿\s*\d+/.test(line)) return [];
+        if (NT_LINE_RE.test(line)) {
+          const matches = line.match(/[\d,]+/g) || [];
+          return matches.map(m => parseInt(m.replace(/,/g, ''), 10)).filter(n => n > 0);
+        }
+        if (YUAN_LINE_RE.test(line)) {
+          const m = line.match(/[\d,]+/);
+          if (m) {
+            const val = parseInt(m[0].replace(/,/g, ''), 10);
+            if (val > 0) return [val];
+          }
+        }
+        return [];
+      }
+
+      function isPriceOrDiscountLine(line) {
+        if (!line) return false;
+        if (extractBookPrices(line).length > 0) return true;
+        if (/^[+\-－]?\s*(?:NT\$|NTD|TWD|\$)\s*[\d,]+(?:\s*元)?$/i.test(line)) return true;
+        if (/^(?:已折抵|折抵|省|現省|已省)\s*[+\-－]?\s*(?:NT\$|NTD|TWD|\$)?\s*[\d,]+\s*元?$/i.test(line)) return true;
+        if (/^(?:特價|優惠|單本|全面|限時|紙書價)?\s*\d+(?:\.\d+)?\s*折(?:起)?$/.test(line)) return true;
+        if (/^[+\-－]?\s*\d+(?:\.\d+)?\s*%\s*(?:off)?$/i.test(line)) return true;
+        if (/^\d+(?:\s*(?:本|件|元))?$/.test(line)) return true;
+        if (/^(?:免費|免費領取|NT\$\s*0|0\s*元)$/i.test(line)) return true;
+        return false;
+      }
+
+      function isInlineTag(line) {
+        if (!line) return false;
+        if (INLINE_TAG_SET.has(line)) return true;
+        if (/^(?:電子書|有聲書)(?:\s*[｜|/·]\s*(?:電子書|有聲書|流式|版式|試閱|免費試閱))*$/.test(line)) return true;
+        if (/^[★☆]+$/.test(line)) return true;
+        if (/^\d+(?:\.\d+)?\s*(?:顆星|分)(?:\s*\(\d+\))?$/.test(line)) return true;
+        return false;
+      }
+
+      function isBoundaryNoise(line) {
+        if (!line) return false;
+        if (BOUNDARY_NOISE_SET.has(line)) return true;
+        if (/^(?:已選取|共選取)\s*\d+/.test(line)) return true;
+        if (/^共\s*\d+\s*[本件筆項]/.test(line)) return true;
+        if (/^(?:加入購物車|加到購物車|立即購買|試閱|免費試閱|移至願望清單|加到待購清單|移除|刪除)\s*[→>›]?$/.test(line)) return true;
+        if (/^(?:加入|收藏|更新)(?:日期|時間)[：:]/.test(line)) return true;
+        if (/^(?:已符合優惠|適用優惠)[：:]/.test(line)) return true;
+        if (/^\d+\/\d+前[，,]/.test(line)) return true;
+        if (/^可使用的優惠碼/.test(line)) return true;
+        if (/一日優惠開箱/.test(line)) return true;
+        if (/^第\s*\d+\s*頁/.test(line)) return true;
+        if (/^\d+\s*\/\s*\d+$/.test(line)) return true;
+        return false;
+      }
+
+      function isAnyNoise(line) {
+        return isInlineTag(line) || isBoundaryNoise(line) || isPriceOrDiscountLine(line);
+      }
+
+      function truncateTrailingSections(lines) {
+        let seenPrice = false;
+        let seenGift = false;
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+          if (line === '贈書給朋友') seenGift = true;
+          if (seenGift && (line === '訂單小計：' || line === '訂單小計' || line === '訂單總計：' || line === '訂單總計')) {
+            return lines.slice(0, i);
+          }
+          if (line.length <= 28 && !/^《/.test(line) && BOTTOM_SECTION_RE.test(line)) {
+            if (seenPrice || i > 0) return lines.slice(0, i);
+          }
+          if (seenPrice && line === '最近瀏覽') {
+            return lines.slice(0, i);
+          }
+          if (extractBookPrices(line).length > 0) seenPrice = true;
+        }
+        return lines;
+      }
+
+      function extractMetadataFromPreLines(lines, startBound, endExclusive) {
+        const collected = [];
+        for (let i = endExclusive - 1; i >= startBound; i--) {
+          const line = lines[i];
+          if (isInlineTag(line) || isPriceOrDiscountLine(line)) continue;
+          if (isBoundaryNoise(line)) {
+            if (collected.length >= 1) break;
+            continue;
+          }
+          collected.push(line);
+          if (collected.length >= 6) break;
+        }
+
+        collected.reverse();
+        const deduped = [];
+        for (const l of collected) {
+          if (deduped.length === 0 || deduped[deduped.length - 1] !== l) deduped.push(l);
+        }
+
+        const trimmed = deduped.length > 3 ? deduped.slice(deduped.length - 3) : deduped;
+        if (trimmed.length === 0) return { title: '', publisher: '', author: '' };
+
+        const title = trimmed[0];
+        let publisher = '';
+        let author = '';
+        const rest = trimmed.slice(1);
+        const unlabeled = [];
+        for (const l of rest) {
+          if (/^出版社[：:]/.test(l)) publisher = l.replace(/^出版社[：:]/, '').trim();
+          else if (/^作者[：:]/.test(l)) author = l.replace(/^作者[：:]/, '').trim();
+          else unlabeled.push(l);
+        }
+
+        if (unlabeled.length >= 2) {
+          if (!publisher) publisher = unlabeled[0];
+          if (!author) author = unlabeled[1];
+        } else if (unlabeled.length === 1) {
+          if (PUBLISHER_HINT_RE.test(unlabeled[0]) && !publisher) publisher = unlabeled[0];
+          else if (!author) author = unlabeled[0];
+          else if (!publisher) publisher = unlabeled[0];
+        }
+
+        return { title, publisher, author };
+      }
+
+      function resolvePricesAndDiscount(prices, lines, afterIdx, limitIdx) {
+        let originalPrice = 0;
+        let currentPrice = 0;
+        let discountAmt = 0;
+        let nextIdx = afterIdx;
+
+        if (prices.length >= 2) {
+          originalPrice = Math.max(...prices);
+          currentPrice = Math.min(...prices);
+          discountAmt = originalPrice - currentPrice;
+        } else {
+          currentPrice = prices[0] || 0;
+          originalPrice = currentPrice;
+        }
+
+        const checkLimit = Math.min(afterIdx + 2, limitIdx);
+        for (let k = afterIdx; k < checkLimit; k++) {
+          const line = lines[k];
+          if (/^(?:已折抵|現省|已省|省)/.test(line)) {
+            const dm = line.match(/[\d,]+/);
+            if (dm) {
+              const parsedDisc = parseInt(dm[0].replace(/,/g, ''), 10);
+              if (parsedDisc > 0 && prices.length < 2) {
+                discountAmt = parsedDisc;
+                originalPrice = currentPrice + discountAmt;
+              }
+            }
+            nextIdx = k + 1;
+            break;
+          }
+          if (!isInlineTag(line) && !isPriceOrDiscountLine(line)) break;
+        }
+
+        return { originalPrice, currentPrice, discountAmt, nextIdx };
+      }
+
+      const workLines = truncateTrailingSections(rawLines);
+      const books = [];
+
+      // Mode 1: Cart mode (anchored by 贈書給朋友 + nearby price)
       const anchors = [];
-      for (let i = 0; i < lines.length; i++) {
-        if (lines[i] === '贈書給朋友') {
+      for (let i = 0; i < workLines.length; i++) {
+        if (workLines[i] === '贈書給朋友') {
           let priceIdx = -1;
-          for (let j = i + 1; j <= Math.min(i + 3, lines.length - 1); j++) {
-            if (/^NT\$\s*[\d,]+$/.test(lines[j])) { priceIdx = j; break; }
+          for (let j = i + 1; j <= Math.min(i + 4, workLines.length - 1); j++) {
+            if (extractBookPrices(workLines[j]).length > 0) { priceIdx = j; break; }
           }
           if (priceIdx !== -1) anchors.push({ giftIdx: i, priceIdx });
         }
       }
 
-      const noiseSet = new Set([
-        'Readmoo讀墨電子書', '購物車', '付款方式', '待購清單', '最近瀏覽', '最近加入',
-        '移除', '加到待購清單', '贈書給朋友', '商品明細', '數量', '售價',
-        '已符合優惠：', '適用優惠：', '已符合優惠商品', '使用優惠碼', '使用', '繼續逛逛', '結帳'
-      ]);
-
-      const books = [];
-      let prevEndIdx = 0;
       if (anchors.length > 0) {
-        const headerIdx = lines.slice(0, anchors[0].giftIdx).lastIndexOf('售價');
+        let prevEndIdx = 0;
+        const headerIdx = workLines.slice(0, anchors[0].giftIdx).lastIndexOf('售價');
         if (headerIdx !== -1) prevEndIdx = headerIdx + 1;
+
+        for (let a = 0; a < anchors.length; a++) {
+          const { giftIdx, priceIdx } = anchors[a];
+          const nextGiftIdx = a + 1 < anchors.length ? anchors[a + 1].giftIdx : workLines.length;
+          const { title, publisher, author } = extractMetadataFromPreLines(workLines, prevEndIdx, giftIdx);
+
+          const prices = [...extractBookPrices(workLines[priceIdx])];
+          let priceEndIdx = priceIdx;
+          for (let j = priceIdx + 1; j <= Math.min(priceIdx + 2, nextGiftIdx - 1); j++) {
+            const extra = extractBookPrices(workLines[j]);
+            if (extra.length > 0) {
+              prices.push(...extra);
+              priceEndIdx = j;
+            } else if (isInlineTag(workLines[j]) || /^(?:特價|優惠|單本|全面|限時|紙書價)?\s*\d+(?:\.\d+)?\s*折(?:起)?$/.test(workLines[j])) {
+              continue;
+            } else {
+              break;
+            }
+          }
+
+          const { originalPrice, currentPrice, discountAmt, nextIdx } = resolvePricesAndDiscount(
+            prices, workLines, priceEndIdx + 1, nextGiftIdx
+          );
+
+          const matchedPromos = [];
+          const eligiblePromos = [];
+          let scanIdx = nextIdx;
+
+          while (scanIdx < nextGiftIdx) {
+            const cur = workLines[scanIdx];
+            if (/^(?:已選取|共選取)\s*\d+/.test(cur) || cur === '已符合優惠商品' || cur === '使用優惠碼' || cur === '訂單小計：' || cur === '訂單小計') break;
+            if (cur === '加到待購清單' || cur === '移至願望清單' || cur === '移除' || cur === '刪除') { scanIdx++; continue; }
+            if (cur.startsWith('已符合優惠：')) {
+              const inlineText = cur.replace('已符合優惠：', '').trim();
+              if (inlineText) { matchedPromos.push(inlineText); scanIdx++; }
+              else if (scanIdx + 1 < nextGiftIdx) { matchedPromos.push(workLines[scanIdx + 1]); scanIdx += 2; }
+              else scanIdx++;
+              continue;
+            }
+            if (cur.startsWith('適用優惠：')) {
+              const inlineText = cur.replace('適用優惠：', '').trim();
+              if (inlineText) { eligiblePromos.push(inlineText); scanIdx++; }
+              else if (scanIdx + 1 < nextGiftIdx) { eligiblePromos.push(workLines[scanIdx + 1]); scanIdx += 2; }
+              else scanIdx++;
+              continue;
+            }
+            break;
+          }
+          prevEndIdx = scanIdx;
+
+          if (title && !isAnyNoise(title)) {
+            books.push({
+              id: nextBookId++, title, publisher, author,
+              originalPrice, currentPrice, discountAmt,
+              matchedPromos, eligiblePromos, urgent: false
+            });
+          }
+        }
+
+        return { books, accountCoupons, dailyDeal };
       }
 
-      for (let a = 0; a < anchors.length; a++) {
-        const { giftIdx, priceIdx } = anchors[a];
-        const nextGiftIdx = a + 1 < anchors.length ? anchors[a + 1].giftIdx : lines.length;
+      // Mode 2: Wishlist / general Readmoo book list mode (grouped price clusters)
+      const priceEntries = [];
+      for (let i = 0; i < workLines.length; i++) {
+        const prices = extractBookPrices(workLines[i]);
+        if (prices.length > 0) priceEntries.push({ idx: i, prices });
+      }
 
-        const preLines = lines.slice(prevEndIdx, giftIdx).filter(l => !noiseSet.has(l) && !/^已選取\s*\d+/.test(l));
-        const deduped = [];
-        for (const l of preLines) {
-          if (deduped.length === 0 || deduped[deduped.length - 1] !== l) deduped.push(l);
+      const clusters = [];
+      for (const entry of priceEntries) {
+        if (clusters.length === 0) {
+          clusters.push({ startIdx: entry.idx, endIdx: entry.idx, prices: [...entry.prices] });
+          continue;
         }
-        const title = deduped[0] || `未命名書籍 #${a + 1}`;
-        const publisher = deduped.length >= 2 ? deduped[1] : '';
-        const author = deduped.length >= 3 ? deduped[2] : '';
-
-        const currMatch = lines[priceIdx].match(/NT\$\s*([\d,]+)/);
-        const currentPrice = currMatch ? parseInt(currMatch[1].replace(/,/g, ''), 10) : 0;
-        let discountAmt = 0;
-        let scanIdx = priceIdx + 1;
-
-        if (scanIdx < lines.length && /已折抵/.test(lines[scanIdx])) {
-          const dm = lines[scanIdx].match(/[\d,]+/);
-          if (dm) discountAmt = parseInt(dm[0].replace(/,/g, ''), 10);
-          scanIdx++;
+        const prev = clusters[clusters.length - 1];
+        const gap = entry.idx - prev.endIdx;
+        let onlyMergeableBetween = gap <= 4;
+        if (onlyMergeableBetween) {
+          for (let k = prev.endIdx + 1; k < entry.idx; k++) {
+            const mid = workLines[k];
+            if (!isInlineTag(mid) && !isPriceOrDiscountLine(mid)) {
+              onlyMergeableBetween = false;
+              break;
+            }
+          }
         }
-        const originalPrice = currentPrice + discountAmt;
+        if (onlyMergeableBetween) {
+          prev.endIdx = entry.idx;
+          prev.prices.push(...entry.prices);
+        } else {
+          clusters.push({ startIdx: entry.idx, endIdx: entry.idx, prices: [...entry.prices] });
+        }
+      }
+
+      let prevEndIdx = 0;
+      if (clusters.length > 0) {
+        const TOOLBAR_HEADERS = new Set(['願望清單', '我的願望清單', '待購清單', '最新加入', '排序', '排序方式', '全選', '售價', '商品明細']);
+        for (let i = 0; i < clusters[0].startIdx; i++) {
+          if (TOOLBAR_HEADERS.has(workLines[i])) prevEndIdx = i + 1;
+        }
+      }
+
+      for (let c = 0; c < clusters.length; c++) {
+        const { startIdx, endIdx, prices } = clusters[c];
+        const nextStartIdx = c + 1 < clusters.length ? clusters[c + 1].startIdx : workLines.length;
+        const { title, publisher, author } = extractMetadataFromPreLines(workLines, prevEndIdx, startIdx);
+        const { originalPrice, currentPrice, discountAmt, nextIdx } = resolvePricesAndDiscount(
+          prices, workLines, endIdx + 1, nextStartIdx
+        );
 
         const matchedPromos = [];
         const eligiblePromos = [];
-
-        while (scanIdx < nextGiftIdx) {
-          const cur = lines[scanIdx];
-          if (/^已選取\s*\d+/.test(cur) || cur === '已符合優惠商品' || cur === '使用優惠碼' || /^共選取\d+/.test(cur) || cur === '訂單小計：') break;
-          if (cur === '加到待購清單' || cur === '移除') { scanIdx++; continue; }
+        let scanIdx = nextIdx;
+        while (scanIdx < nextStartIdx) {
+          const cur = workLines[scanIdx];
           if (cur.startsWith('已符合優惠：')) {
             const inlineText = cur.replace('已符合優惠：', '').trim();
             if (inlineText) { matchedPromos.push(inlineText); scanIdx++; }
-            else if (scanIdx + 1 < nextGiftIdx) { matchedPromos.push(lines[scanIdx + 1]); scanIdx += 2; }
+            else if (scanIdx + 1 < nextStartIdx) { matchedPromos.push(workLines[scanIdx + 1]); scanIdx += 2; }
             else scanIdx++;
             continue;
           }
           if (cur.startsWith('適用優惠：')) {
             const inlineText = cur.replace('適用優惠：', '').trim();
             if (inlineText) { eligiblePromos.push(inlineText); scanIdx++; }
-            else if (scanIdx + 1 < nextGiftIdx) { eligiblePromos.push(lines[scanIdx + 1]); scanIdx += 2; }
+            else if (scanIdx + 1 < nextStartIdx) { eligiblePromos.push(workLines[scanIdx + 1]); scanIdx += 2; }
             else scanIdx++;
+            continue;
+          }
+          if (isAnyNoise(cur)) {
+            scanIdx++;
             continue;
           }
           break;
         }
         prevEndIdx = scanIdx;
 
-        books.push({
-          id: nextBookId++, title, publisher, author,
-          originalPrice, currentPrice, discountAmt,
-          matchedPromos, eligiblePromos, urgent: false
-        });
+        if (title && !isAnyNoise(title)) {
+          books.push({
+            id: nextBookId++, title, publisher, author,
+            originalPrice, currentPrice, discountAmt,
+            matchedPromos, eligiblePromos, urgent: false
+          });
+        }
       }
 
       return { books, accountCoupons, dailyDeal };
@@ -1366,16 +1647,16 @@ NT$ 1,476`;
 
       document.getElementById('btn-parse-cart').addEventListener('click', () => {
         const text = document.getElementById('cart-paste-input').value;
-        if (!text.trim()) { showToast('請先貼上讀墨購物車文字'); return; }
+        if (!text.trim()) { showToast('請先貼上讀墨購物車或願望清單文字'); return; }
         const res = parseReadmooCartText(text);
         if (res.books.length === 0) {
-          document.getElementById('parse-status').textContent = '找不到書籍，請確認有複製到「贈書給朋友」與「NT$ 價格」。';
+          document.getElementById('parse-status').textContent = '找不到書籍，請確認有複製到書名與「NT$ 價格」（支援購物車／願望清單）。';
           showToast('解析不到書籍');
           return;
         }
         state.books = res.books;
         state.accountCoupons = res.accountCoupons;
-        state.dailyDeal = res.dailyDeal;
+        if (res.dailyDeal) state.dailyDeal = res.dailyDeal;
         document.getElementById('parse-status').textContent = `已解析 ${res.books.length} 本書`;
         renderOptimizer();
         showToast(`成功解析 ${res.books.length} 本書`);
