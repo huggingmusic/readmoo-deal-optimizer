@@ -10,9 +10,14 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: update-promos-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -33,6 +38,6 @@ jobs:
           if git diff --staged --quiet; then
             echo "No promo updates today."
           else
-            git commit -m "chore: update Readmoo daily deal & promos ($(date -u +'%Y-%m-%d'))"
+            git commit -m "chore: update Readmoo daily deal & promos ($(TZ=Asia/Taipei date +'%Y-%m-%d'))"
             git push
           fi
